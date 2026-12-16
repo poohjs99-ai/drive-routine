@@ -1,0 +1,47 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+// CI passes these; local builds fall back to the defaults.
+val buildNumber = (System.getenv("VERSION_CODE") ?: "2").toInt()
+val keystorePassword = System.getenv("KEYSTORE_PASSWORD") ?: (project.findProperty("keystorePassword") as String? ?: "")
+val updateRepo = System.getenv("UPDATE_REPO") ?: (project.findProperty("updateRepo") as String? ?: "")
+
+android {
+    namespace = "com.driveroutine.app"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.driveroutine.app"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = buildNumber
+        versionName = "1.$buildNumber"
+        buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
+    }
+
+    buildFeatures { buildConfig = true }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file(System.getenv("KEYSTORE_FILE") ?: "../keystore/driveroutine.jks")
+            storePassword = keystorePassword
+            keyAlias = "driveroutine"
+            keyPassword = keystorePassword
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+}

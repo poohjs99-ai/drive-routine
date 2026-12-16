@@ -1,0 +1,145 @@
+package com.driveroutine.app
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.net.Uri
+import android.provider.Settings
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+
+object Actions {
+    data class Result(val done: Boolean, val message: String)
+
+    const val CHANNEL_ROUTINE = "routine"
+    private val notifId = AtomicInteger(100)
+
+    fun run(ctx: Context, a: Action, fromForeground: Boolean): Result = when (a.type) {
+        ActionType.YOUTUBE_TODAY -> {
+            val v = findVideo(a)
+            if (v == null) Result(false, "오늘 올라온 영상 없음")
+            else {
+                openScreen(ctx, youtubeIntent(v.id), fromForeground, "▶ ${v.channel}", v.title)
+                Result(true, "유튜브 재생: [${v.channel}] ${v.title}")
+            }
+        }
+        ActionType.LAUNCH_APP -> {
+            val intent = ctx.packageManager.getLaunchIntentForPackage(a.pkg)
+            if (intent == null) Result(false, "앱을 찾을 수 없음: ${a.appLabel}")
+            else {
+                openScreen(ctx, intent, fromForeground, a.appLabel, "눌러서 열기")
+                Result(true, "${a.appLabel} 실행")
+            }
+        }
+        ActionType.OPEN_URL -> {
+            if (a.url.isBlank()) Result(false, "링크가 비어 있음")
+            else {
+                val url = if (a.url.contains("://")) a.url.trim() else "https://" + a.url.trim()
+                openScreen(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(url)), fromForeground, "링크 열기", url)
+                Result(true, "링크 열기")
+            }
+        }
+        ActionType.SOUND_MODE -> {
+            val audio = ctx.getSystemService(AudioManager::class.java)
+            try {
+                audio.ringerMode = a.ringerMode
+                Result(true, "소리 모드 → ${Action.ringerLabel(a.ringerMode)}")
+            } catch (e: SecurityException) {
+                Result(false, "소리 모드 실패: '방해 금지 권한'을 허용해 주세요")
+            }
+        }
+        ActionType.MEDIA_VOLUME -> {
+            val audio = ctx.getSystemService(AudioManager::class.java)
+            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(max * a.volume / 100f), 0)
+            Result(true, "미디어 볼륨 ${a.volume}%")
+        }
+        ActionType.NOTIFY -> {
+            notify(ctx, "드라이브 루틴", a.text.ifBlank { "루틴이 실행됐어요" }, null)
+            Result(true, "알림: ${a.text}")
+        }
+    }
+
+    // ------------------------------------------------------------- youtube
+
+    /**
+     * Opens the installed YouTube app, signed in to the user's account (so
+     * Premium applies). Falls back to the browser only if the app is missing.
+     */
+    fun youtubeIntent(videoId: String): Intent =
+        Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$videoId"))
+            .setPackage("com.google.android.youtube")
+
+    /** Newest of today's uploads across the action's channels. */
+    fun findVideo(a: Action): Video? {
+        if (a.channels.isEmpty()) throw RuntimeException("등록된 채널이 없어요")
+        val pool = Executors.newFixedThreadPool(minOf(a.channels.size, 6))
+        val futures = a.channels.map { ch -> pool.submit<List<Video>> { YouTube.fetchFeed(ch.id).second } }
+        val all = mutableListOf<Video>()
+        var errors = 0
+        futures.forEach { try { all += it.get(15, TimeUnit.SECONDS) } catch (e: Exception) { errors++ } }
+        pool.shutdownNow()
+        if (errors == a.channels.size) throw RuntimeException("인터넷 연결을 확인해 주세요")
+
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val candidates = all.filter { !(a.excludeShorts && it.isShort) }.sortedByDescending { it.published }
+        return candidates.firstOrNull { it.published.atZoneSameInstant(zone).toLocalDate() == today }
+            ?: if (a.fallbackLatest) candidates.firstOrNull() else null
+    }
+
+    // ------------------------------------------------------------- helpers
+
+    /**
+     * Android only lets a background app open a screen when "display over
+     * other apps" is allowed; otherwise a tappable notification is posted.
+     */
+    private fun openScreen(ctx: Context, intent: Intent, fromForeground: Boolean, title: String, text: String) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (fromForeground || Settings.canDrawOverlays(ctx)) {
+            try {
+                ctx.startActivity(intent)
+            } catch (e: ActivityNotFoundException) {
+                if (intent.`package` == null) throw e
+                ctx.startActivity(Intent(intent).setPackage(null))
+            }
+            return
+        }
+        notify(ctx, title, text, intent)
+    }
+
+    fun ensureChannels(ctx: Context) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_ROUTINE, "루틴 실행", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(
+            NotificationChannel(MonitorService.CHANNEL, "백그라운드 감시", NotificationManager.IMPORTANCE_MIN)
+        )
+    }
+
+    private fun notify(ctx: Context, title: String, text: String, intent: Intent?) {
+        ensureChannels(ctx)
+        val id = notifId.incrementAndGet()
+        val b = Notification.Builder(ctx, CHANNEL_ROUTINE)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+        if (intent != null) {
+            b.setContentIntent(
+                PendingIntent.getActivity(ctx, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            )
+        }
+        try {
+            ctx.getSystemService(NotificationManager::class.java).notify(id, b.build())
+        } catch (e: SecurityException) { /* notifications not allowed */ }
+    }
+}

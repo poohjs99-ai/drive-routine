@@ -1,1 +1,32 @@
-# drive-routine
+# 드라이브 루틴
+
+조건(트리거)이 맞으면 휴대폰이 알아서 움직이는 Android 루틴 앱이에요.
+
+- **트리거**: 블루투스 기기 연결/해제, 특정 시각, 와이파이 연결/해제, 충전 시작/해제
+- **조건**: 시간대, 요일, 하루 한 번만
+- **동작**: 유튜브 오늘 영상 재생(설치된 유튜브 앱 = 내 계정·프리미엄), 앱 실행, 링크 열기, 소리 모드, 미디어 볼륨, 알림
+
+## 설치와 업데이트
+
+[Releases](../../releases/latest)에서 `DriveRoutine.apk`를 받아 설치해요.
+그다음부터는 앱을 열면 새 버전이 있을 때 **업데이트** 버튼이 나타나요.
+
+## 자동 빌드
+
+`main` 브랜치에 푸시하면 GitHub Actions(`.github/workflows/release.yml`)가 APK를 빌드해
+`v<번호>` 릴리스로 올려요. 저장소 Secrets에 다음 두 값이 있어야 해요.
+
+| Secret | 내용 |
+|---|---|
+| `KEYSTORE_BASE64` | 서명 키(`driveroutine.jks`)를 base64로 바꾼 값 |
+| `KEYSTORE_PASSWORD` | 서명 키 비밀번호 |
+
+서명 키는 저장소에 올리지 않아요. 키가 바뀌면 기존 앱 위에 업데이트를 설치할 수 없어요.
+
+## 로컬 빌드
+
+```bash
+./gradlew assembleRelease -PkeystorePassword=<비밀번호>
+```
+
+`keystore/driveroutine.jks`가 있어야 해요. Android SDK 경로는 `local.properties`의 `sdk.dir`로 지정해요.
