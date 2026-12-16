@@ -1,5 +1,5 @@
 <resources>
     <style name="AppTheme" parent="@android:style/Theme.DeviceDefault">
-        <item name="android:colorAccent">#8B7FFF</item>
+        <item name="android:colorAccent">#D7FF3F</item>
     </style>
 </resources>

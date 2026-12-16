@@ -63,6 +63,11 @@ class ScreenshotTest {
         shoot(Robolectric.buildActivity(MainActivity::class.java).setup().get(), "1-main")
     }
 
+    @Test @Config(qualifiers = "+night") fun mainNight() {
+        seed()
+        shoot(Robolectric.buildActivity(MainActivity::class.java).setup().get(), "4-main-dark")
+    }
+
     @Test fun categories() {
         seed()
         shoot(Robolectric.buildActivity(CategoryActivity::class.java).setup().get(), "3-categories")
@@ -70,7 +75,7 @@ class ScreenshotTest {
 
     @Test fun edit() {
         seed()
-        val i = Intent(RuntimeEnvironment.getApplication(), EditActivity::class.java).putExtra("id", 1)
+        val i = Intent(RuntimeEnvironment.getApplication(), EditActivity::class.java).putExtra("id", 2)
         shoot(Robolectric.buildActivity(EditActivity::class.java, i).setup().get(), "2-edit")
     }
 }

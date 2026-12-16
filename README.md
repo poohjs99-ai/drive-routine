@@ -8,7 +8,7 @@
 - **조건**: 시간대, 요일, 하루 한 번만
 - **동작**: 유튜브 오늘 영상 재생(설치된 유튜브 앱 = 내 계정·프리미엄), 앱 실행, 링크 열기, 소리 모드, 미디어 볼륨, 알림
 
-<img src="docs/screens/1-main.png" width="280" alt="루틴 목록"> <img src="docs/screens/3-categories.png" width="280" alt="카테고리 편집">
+<img src="docs/screens/1-main.png" width="280" alt="루틴 목록"> <img src="docs/screens/4-main-dark.png" width="280" alt="다크 모드"> <img src="docs/screens/3-categories.png" width="280" alt="카테고리 편집">
 
 ## 설치와 업데이트
 

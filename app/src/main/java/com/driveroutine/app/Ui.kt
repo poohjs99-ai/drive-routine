@@ -30,13 +30,18 @@ abstract class BaseActivity : Activity() {
     protected lateinit var root: LinearLayout
     protected val main = Handler(Looper.getMainLooper())
 
-    protected val accent = Color.parseColor("#5B4FE9")
+    private val ink = Color.parseColor("#141416")
+    private val lime = Color.parseColor("#D7FF3F")
+    /** Brand color for filled buttons and selection: ink on light, lime on dark. */
+    protected val accent get() = if (night) lime else ink
+    /** Text on top of [accent]. */
+    protected val onAccent get() = if (night) ink else lime
     protected val night get() =
         (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-    protected val cardColor get() = if (night) Color.parseColor("#1F1F1F") else Color.WHITE
-    protected val pageColor get() = if (night) Color.BLACK else Color.parseColor("#F2F2F4")
+    protected val cardColor get() = if (night) Color.parseColor("#1A1B1E") else Color.WHITE
+    protected val pageColor get() = if (night) Color.parseColor("#0B0B0C") else Color.parseColor("#F4F4F1")
     protected val subText get() = if (night) Color.parseColor("#A0A0A0") else Color.parseColor("#6B6B6B")
-    protected val chipColor get() = if (night) Color.parseColor("#2C2C2C") else Color.parseColor("#F2F2F4")
+    protected val chipColor get() = if (night) Color.parseColor("#26272B") else Color.parseColor("#F1F1EC")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -92,7 +97,7 @@ abstract class BaseActivity : Activity() {
             setPadding(dp(14), dp(8), dp(14), dp(8))
             background = rounded(if (selected) color else chipColor, 20)
             if (selected) {
-                setTextColor(Color.WHITE)
+                setTextColor(if (color == accent) onAccent else Color.WHITE)
                 setTypeface(typeface, Typeface.BOLD)
             }
             setOnClickListener { onClick() }
@@ -160,15 +165,15 @@ abstract class BaseActivity : Activity() {
             minHeight = 0; minimumHeight = 0
             val color = if (danger) Color.parseColor("#E5484D") else accent
             if (filled) {
-                setTextColor(Color.WHITE); textSize = 16f
+                setTextColor(if (danger) Color.WHITE else onAccent); textSize = 16f
                 setTypeface(typeface, Typeface.BOLD)
                 background = rounded(color, 28)
                 setPadding(dp(20), dp(15), dp(20), dp(15))
             } else {
-                setTextColor(if (night && !danger) Color.parseColor("#B4ACFF") else color)
+                setTextColor(color)
                 textSize = 14f
                 setTypeface(typeface, Typeface.BOLD)
-                background = rounded(tint(color, if (night) 0x33 else 0x17), 22)
+                background = rounded(tint(color, if (night) 0x26 else 0x0F), 22)
                 setPadding(dp(16), dp(10), dp(16), dp(10))
             }
             setOnClickListener { onClick() }
