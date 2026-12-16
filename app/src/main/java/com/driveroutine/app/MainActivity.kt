@@ -283,22 +283,14 @@ class MainActivity : BaseActivity() {
         card {
             addView(title("🎉 새 버전이 있어요 (1.${r.versionCode})"))
             if (r.notes.isNotBlank()) addView(hint(r.notes.take(400)))
-            addView(button("업데이트", filled = true) { startUpdate(r) }, block(top = 6))
+            addView(button("새 버전 내려받기", filled = true) { startUpdate(r) }, block(top = 6))
         }
     }
 
+    /** Opens the APK download in the browser; Android's installer does the rest. */
     private fun startUpdate(r: Updater.Release) {
-        if (!packageManager.canRequestPackageInstalls()) {
-            toast("'이 출처 허용'을 켜고 돌아와 주세요")
-            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-            return
-        }
-        toast("새 버전을 내려받는 중…")
-        thread {
-            try { Updater.install(applicationContext, r) } catch (e: Exception) {
-                main.post { toast("업데이트 실패: ${e.message}") }
-            }
-        }
+        toast("다운로드가 끝나면 알림을 눌러 설치해 주세요")
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.apkUrl)))
     }
 
     // ------------------------------------------------------------------ log
