@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.content.Intent
+import android.graphics.Color
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -11,8 +12,13 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Switch
+import android.widget.TextView
 import kotlin.concurrent.thread
 
 @SuppressLint("SetTextI18n", "UseSwitchCompatOrMaterialCode")
@@ -33,52 +39,145 @@ class MainActivity : BaseActivity() {
         checkUpdate()
     }
 
+    /** Category shown, or null for all of them. */
+    private var filter: Int? = null
+    private var showAllLogs = false
+    private var showPermissions = false
+
     private fun render() {
         root.removeAllViews()
-        heading("드라이브 루틴", "조건이 맞으면 휴대폰이 알아서 움직여요.")
-
         val routines = Store.routines(this)
+        val categories = Store.categories(this)
+        if (filter != null && filter != Category.NONE && categories.none { it.id == filter }) filter = null
+
+        header(routines)
         permissionsCard(routines)
         updateCard()
+        filterChips(routines, categories)
 
-        if (routines.isEmpty()) {
-            card {
-                addView(title("아직 루틴이 없어요"))
-                addView(hint("아래 버튼으로 첫 루틴을 만들어 보세요. 예: 차에 타면 유튜브, 회사 와이파이에 연결되면 진동 모드."))
+        val shown = if (filter == null) routines else routines.filter { categoryKey(it, categories) == filter }
+        if (shown.isEmpty()) {
+            emptyState(filter?.let { Store.categoryOf(this, it, categories) })
+        } else if (filter == null) {
+            // Grouped by category, in the user's order, then "미분류".
+            (categories + Category.uncategorized).forEach { c ->
+                val inCat = routines.filter { categoryKey(it, categories) == c.id }
+                if (inCat.isEmpty()) return@forEach
+                sectionHeader(c, inCat.size)
+                inCat.forEach { routineCard(it, c) }
             }
+        } else {
+            val c = Store.categoryOf(this, filter!!, categories)
+            shown.forEach { routineCard(it, c) }
         }
-        routines.forEach { routineCard(it) }
 
-        root.addView(button("+  새 루틴 만들기", filled = true) { open(-1) }, block(top = 4, bottom = 16))
-
+        root.addView(button("+  새 루틴 만들기", filled = true) { open(-1) }, block(top = 8, bottom = 20))
         logCard()
         root.addView(hint("버전 ${BuildConfig.VERSION_NAME}").apply { gravity = Gravity.CENTER })
     }
 
-    private fun routineCard(r: Routine) {
-        val c = card {
+    /** Routines whose category was deleted count as "미분류". */
+    private fun categoryKey(r: Routine, categories: List<Category>) =
+        if (categories.any { it.id == r.categoryId }) r.categoryId else Category.NONE
+
+    private fun header(routines: List<Routine>) {
+        root.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), 0, 0, dp(18))
+            addView(ImageView(context).apply {
+                setImageResource(R.mipmap.ic_launcher)
+            }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(12) })
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(label("나만의 루틴", 26f, bold = true))
+                val on = routines.count { it.enabled }
+                addView(hint(if (routines.isEmpty()) "조건이 맞으면 휴대폰이 알아서 움직여요" else "켜진 루틴 ${on}개 · 전체 ${routines.size}개"))
+            })
+        })
+    }
+
+    private fun filterChips(routines: List<Routine>, categories: List<Category>) {
+        val row = LinearLayout(this).apply { setPadding(0, 0, 0, dp(14)) }
+        row.addView(chip("전체 ${routines.size}", filter == null) { filter = null; render() })
+        val withNone = if (routines.any { categoryKey(it, categories) == Category.NONE }) categories + Category.uncategorized else categories
+        withNone.forEach { c ->
+            val n = routines.count { categoryKey(it, categories) == c.id }
+            row.addView(chip("${c.emoji} ${c.name} $n", filter == c.id, c.color) { filter = c.id; render() })
+        }
+        row.addView(chip("✎ 카테고리 편집", false) {
+            startActivity(Intent(this, CategoryActivity::class.java))
+        })
+        root.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+        })
+    }
+
+    private fun sectionHeader(c: Category, count: Int) {
+        root.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(6), 0, dp(8))
+            addView(View(context).apply { background = rounded(c.color, 4) }, LinearLayout.LayoutParams(dp(4), dp(18)).apply { marginEnd = dp(10) })
+            addView(label("${c.emoji}  ${c.name}", 15f, bold = true))
+            addView(hint("  $count"))
+        })
+    }
+
+    private fun emptyState(c: Category?) = card {
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(dp(20), dp(28), dp(20), dp(28))
+        addView(TextView(context).apply { text = c?.emoji ?: "✨"; textSize = 40f; gravity = Gravity.CENTER })
+        addView(label(if (c == null) "첫 루틴을 만들어 보세요" else "「${c.name}」에 루틴이 없어요", 17f, bold = true).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(4))
+        })
+        addView(hint("예: 차에 타면 유튜브, 회사 와이파이에 연결되면 진동, 밤 11시에 볼륨 줄이기").apply { gravity = Gravity.CENTER })
+    }
+
+    private fun routineCard(r: Routine, c: Category) {
+        val card = card {
+            setPadding(dp(14), dp(14), dp(10), dp(14))
             addView(LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
+                addView(badge(r.trigger.emoji, c.color))
                 addView(LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
-                    addView(label(r.name.ifBlank { r.trigger.label }, 17f, bold = true))
-                    addView(hint("⏱  " + r.triggerSummary()))
-                    addView(hint("▶  " + if (r.actions.isEmpty()) "동작 없음" else r.actions.joinToString("\n     ") { it.summary() }))
+                    addView(label(r.name.ifBlank { r.trigger.label }, 16f, bold = true))
+                    addView(hint(r.triggerSummary()).apply { setPadding(0, dp(2), 0, dp(6)) })
+                    addView(LinearLayout(context).apply {
+                        r.actions.take(3).forEach { a -> addView(miniChip(a.shortSummary(), c.color)) }
+                        if (r.actions.size > 3) addView(miniChip("+${r.actions.size - 3}", c.color))
+                        if (r.actions.isEmpty()) addView(miniChip("동작 없음", c.color))
+                    })
                 }, weight1())
                 addView(Switch(context).apply {
                     isChecked = r.enabled
                     setOnCheckedChangeListener { _, on ->
                         r.enabled = on
-                        thread { Store.save(applicationContext, r) }
+                        thread { Store.save(applicationContext, r); main.post { render() } }
                     }
                 })
             })
         }
-        if (!r.enabled) c.alpha = 0.55f
-        c.setOnClickListener { open(r.id) }
+        if (!r.enabled) card.alpha = 0.5f
+        card.setOnClickListener { open(r.id) }
     }
 
-    private fun open(id: Int) = startActivity(Intent(this, EditActivity::class.java).putExtra("id", id))
+    private fun miniChip(text: String, color: Int) = TextView(this).apply {
+        this.text = text
+        textSize = 12f
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        maxWidth = dp(130)
+        setPadding(dp(8), dp(3), dp(8), dp(3))
+        background = rounded(tint(color, if (night) 0x40 else 0x1A), 8)
+        layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(6) }
+    }
+
+    private fun open(id: Int) = startActivity(
+        Intent(this, EditActivity::class.java)
+            .putExtra("id", id)
+            .putExtra("categoryId", filter ?: Category.NONE)
+    )
 
     // ---------------------------------------------------------- permissions
 
@@ -137,14 +236,23 @@ class MainActivity : BaseActivity() {
         if (items.isEmpty()) return
 
         card {
-            addView(title("⚠ 권한 설정이 필요해요"))
-            items.forEach { (name, why, action) ->
+            background = rounded(tint(Color.parseColor("#F59E0B"), if (night) 0x33 else 0x1F), 18)
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(label("⚠ 권한 ${items.size}개가 필요해요", 15f, bold = true))
+                    addView(hint(if (showPermissions) "하나씩 눌러 허용해 주세요" else "허용해야 루틴이 제대로 동작해요"))
+                }, weight1())
+                addView(button(if (showPermissions) "접기" else "설정하기") { showPermissions = !showPermissions; render() })
+            })
+            if (showPermissions) items.forEach { (name, why, action) ->
                 addView(LinearLayout(context).apply {
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, dp(6), 0, dp(6))
+                    setPadding(0, dp(12), 0, 0)
                     addView(LinearLayout(context).apply {
                         orientation = LinearLayout.VERTICAL
-                        addView(label(name))
+                        addView(label(name, 14f, bold = true))
                         addView(hint(why))
                     }, weight1())
                     addView(button("허용") { action() })
@@ -202,8 +310,15 @@ class MainActivity : BaseActivity() {
             addView(button("지우기") { Store.clearLogs(this@MainActivity); render() })
         })
         val logs = Store.logs(this@MainActivity)
-        addView(hint(if (logs.isEmpty()) "아직 기록이 없어요." else logs.joinToString("\n")).apply {
+        val shown = if (showAllLogs) logs else logs.take(5)
+        addView(hint(if (logs.isEmpty()) "아직 기록이 없어요." else shown.joinToString("\n")).apply {
             setLineSpacing(0f, 1.3f)
+        })
+        if (logs.size > 5) addView(TextView(context).apply {
+            text = if (showAllLogs) "접기" else "전체 보기 (${logs.size})"
+            setTextColor(accent)
+            setPadding(0, dp(8), 0, 0)
+            setOnClickListener { showAllLogs = !showAllLogs; render() }
         })
     }
 }

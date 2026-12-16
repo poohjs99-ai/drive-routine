@@ -63,6 +63,39 @@ object Store {
         return id
     }
 
+    // ----------------------------------------------------------- categories
+
+    fun categories(ctx: Context): List<Category> = synchronized(lock) {
+        val sp = sp(ctx)
+        if (!sp.contains("categories")) saveCategories(ctx, Category.defaults())
+        val arr = try { JSONArray(sp.getString("categories", "[]")) } catch (e: Exception) { JSONArray() }
+        arr.objects().map { Category.fromJson(it) }
+    }
+
+    /** The category a routine shows under; "미분류" when it has none or it was deleted. */
+    fun categoryOf(ctx: Context, id: Int, all: List<Category> = categories(ctx)) =
+        all.firstOrNull { it.id == id } ?: Category.uncategorized
+
+    /** Saves the whole list; its order is the order on screen. */
+    fun saveCategories(ctx: Context, list: List<Category>) = synchronized(lock) {
+        val arr = JSONArray().apply { list.forEach { put(it.toJson()) } }
+        sp(ctx).edit().putString("categories", arr.toString()).commit()
+    }
+
+    fun upsertCategory(ctx: Context, c: Category) = synchronized(lock) {
+        val list = categories(ctx).toMutableList()
+        if (c.id <= 0) c.id = (list.maxOfOrNull { it.id } ?: 0) + 1
+        val i = list.indexOfFirst { it.id == c.id }
+        if (i >= 0) list[i] = c else list += c
+        saveCategories(ctx, list)
+    }
+
+    /** Deletes a category; its routines move to "미분류". */
+    fun deleteCategory(ctx: Context, id: Int) = synchronized(lock) {
+        saveCategories(ctx, categories(ctx).filter { it.id != id })
+        saveAll(ctx, routines(ctx).onEach { if (it.categoryId == id) it.categoryId = Category.NONE })
+    }
+
     // ------------------------------------------------------------------ log
 
     fun logs(ctx: Context): List<String> =
@@ -90,6 +123,7 @@ object Store {
             list += Routine(
                 id = 1,
                 name = "차 타면 유튜브",
+                categoryId = 1, // 🚗 운전 in the default categories
                 enabled = old.getBoolean("enabled", true),
                 trigger = TriggerType.BT_CONNECT,
                 devices = devices.toMutableList(),

@@ -30,8 +30,8 @@ abstract class BaseActivity : Activity() {
     protected lateinit var root: LinearLayout
     protected val main = Handler(Looper.getMainLooper())
 
-    protected val accent = Color.parseColor("#E53935")
-    private val night get() =
+    protected val accent = Color.parseColor("#5B4FE9")
+    protected val night get() =
         (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     protected val cardColor get() = if (night) Color.parseColor("#1F1F1F") else Color.WHITE
     protected val pageColor get() = if (night) Color.BLACK else Color.parseColor("#F2F2F4")
@@ -84,12 +84,41 @@ abstract class BaseActivity : Activity() {
         }, block(bottom = 8))
     }
 
+    /** A pill that can be selected, used for category filters and pickers. */
+    protected fun chip(text: String, selected: Boolean, color: Int = accent, onClick: () -> Unit) =
+        TextView(this).apply {
+            this.text = text
+            textSize = 14f
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            background = rounded(if (selected) color else chipColor, 20)
+            if (selected) {
+                setTextColor(Color.WHITE)
+                setTypeface(typeface, Typeface.BOLD)
+            }
+            setOnClickListener { onClick() }
+            layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(8) }
+        }
+
+    /** An emoji on a soft tinted circle. */
+    protected fun badge(emoji: String, color: Int, size: Int = 44) = TextView(this).apply {
+        text = emoji
+        textSize = size * 0.42f
+        gravity = Gravity.CENTER
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(tint(color, if (night) 0x55 else 0x26))
+        }
+        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)).apply { marginEnd = dp(12) }
+    }
+
+    protected fun tint(color: Int, alpha: Int) = (color and 0x00FFFFFF) or (alpha shl 24)
+
     protected fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(radius).toFloat()
     }
 
     protected fun title(t: String) = TextView(this).apply {
-        text = t; textSize = 17f
+        text = t; textSize = 16f
         setTypeface(typeface, Typeface.BOLD)
         setPadding(0, 0, 0, dp(6))
     }
@@ -127,12 +156,21 @@ abstract class BaseActivity : Activity() {
         Button(this).apply {
             this.text = text
             isAllCaps = false
+            stateListAnimator = null
+            minHeight = 0; minimumHeight = 0
+            val color = if (danger) Color.parseColor("#E5484D") else accent
             if (filled) {
                 setTextColor(Color.WHITE); textSize = 16f
-                background = rounded(accent, 28)
-                setPadding(0, dp(14), 0, dp(14))
+                setTypeface(typeface, Typeface.BOLD)
+                background = rounded(color, 28)
+                setPadding(dp(20), dp(15), dp(20), dp(15))
+            } else {
+                setTextColor(if (night && !danger) Color.parseColor("#B4ACFF") else color)
+                textSize = 14f
+                setTypeface(typeface, Typeface.BOLD)
+                background = rounded(tint(color, if (night) 0x33 else 0x17), 22)
+                setPadding(dp(16), dp(10), dp(16), dp(10))
             }
-            if (danger) setTextColor(accent)
             setOnClickListener { onClick() }
         }
 

@@ -1,10 +1,14 @@
-# 드라이브 루틴
+# 나만의 루틴
 
-조건(트리거)이 맞으면 휴대폰이 알아서 움직이는 Android 루틴 앱이에요.
+<img src="docs/icon.png" width="96" alt="">
+
+조건(트리거)이 맞으면 휴대폰이 알아서 움직이는 Android 루틴 앱이에요. 루틴은 직접 만든 카테고리(🚗 운전, 🏠 집 …)별로 정리돼요.
 
 - **트리거**: 블루투스 기기 연결/해제, 특정 시각, 와이파이 연결/해제, 충전 시작/해제
 - **조건**: 시간대, 요일, 하루 한 번만
 - **동작**: 유튜브 오늘 영상 재생(설치된 유튜브 앱 = 내 계정·프리미엄), 앱 실행, 링크 열기, 소리 모드, 미디어 볼륨, 알림
+
+<img src="docs/screens/1-main.png" width="280" alt="루틴 목록"> <img src="docs/screens/3-categories.png" width="280" alt="카테고리 편집">
 
 ## 설치와 업데이트
 
@@ -22,6 +26,14 @@
 | `KEYSTORE_PASSWORD` | 서명 키 비밀번호 |
 
 서명 키는 저장소에 올리지 않아요. 키가 바뀌면 기존 앱 위에 업데이트를 설치할 수 없어요.
+
+## 화면 미리보기
+
+`ScreenshotTest`가 Robolectric으로 화면을 그려 `app/build/screens`에 PNG로 저장해요.
+
+```bash
+./gradlew testReleaseUnitTest
+```
 
 ## 로컬 빌드
 

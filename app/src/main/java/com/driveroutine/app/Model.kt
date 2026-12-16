@@ -6,27 +6,55 @@ import org.json.JSONObject
 data class Channel(val id: String, val name: String)
 data class Device(val address: String, val name: String)
 
-enum class TriggerType(val label: String) {
-    BT_CONNECT("블루투스 기기 연결"),
-    BT_DISCONNECT("블루투스 기기 연결 해제"),
-    TIME("특정 시각"),
-    WIFI_CONNECT("와이파이 연결"),
-    WIFI_DISCONNECT("와이파이 연결 해제"),
-    POWER_CONNECT("충전 시작"),
-    POWER_DISCONNECT("충전 해제");
+/** A user-made group of routines, e.g. 🚗 운전 or 🏠 집. id 0 means "미분류". */
+class Category(var id: Int, var name: String, var emoji: String, var color: Int) {
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("emoji", emoji).put("color", color)
+
+    companion object {
+        const val NONE = 0
+        val PALETTE = listOf(
+            0xFF3B82F6, 0xFF8B5CF6, 0xFF10B981, 0xFFF59E0B, 0xFFEC4899,
+            0xFFEF4444, 0xFF14B8A6, 0xFF6366F1, 0xFF64748B,
+        ).map { it.toInt() }
+        val EMOJIS = listOf(
+            "🚗", "🏢", "🏠", "🌙", "☀️", "🏃", "🎧", "📚", "💼", "🛒", "☕", "🎮",
+            "🍳", "💤", "🏋️", "🚇", "✈️", "🐶", "🎵", "📺", "💡", "⭐", "❤️", "🔔",
+        )
+        val uncategorized get() = Category(NONE, "미분류", "📁", PALETTE.last())
+
+        fun defaults() = listOf(
+            Category(1, "운전", "🚗", PALETTE[0]),
+            Category(2, "출근·업무", "🏢", PALETTE[1]),
+            Category(3, "집", "🏠", PALETTE[2]),
+            Category(4, "수면", "🌙", PALETTE[7]),
+        )
+
+        fun fromJson(o: JSONObject) =
+            Category(o.getInt("id"), o.optString("name"), o.optString("emoji", "⭐"), o.optInt("color", PALETTE[0]))
+    }
+}
+
+enum class TriggerType(val label: String, val emoji: String) {
+    BT_CONNECT("블루투스 기기 연결", "🔗"),
+    BT_DISCONNECT("블루투스 기기 연결 해제", "👋"),
+    TIME("특정 시각", "⏰"),
+    WIFI_CONNECT("와이파이 연결", "📶"),
+    WIFI_DISCONNECT("와이파이 연결 해제", "🚪"),
+    POWER_CONNECT("충전 시작", "🔌"),
+    POWER_DISCONNECT("충전 해제", "🔋");
 
     val isBluetooth get() = this == BT_CONNECT || this == BT_DISCONNECT
     val isWifi get() = this == WIFI_CONNECT || this == WIFI_DISCONNECT
     val isPower get() = this == POWER_CONNECT || this == POWER_DISCONNECT
 }
 
-enum class ActionType(val label: String) {
-    YOUTUBE_TODAY("유튜브 오늘 영상 재생"),
-    LAUNCH_APP("앱 실행"),
-    OPEN_URL("링크 열기"),
-    SOUND_MODE("소리 모드 바꾸기"),
-    MEDIA_VOLUME("미디어 볼륨 맞추기"),
-    NOTIFY("알림 띄우기");
+enum class ActionType(val label: String, val emoji: String) {
+    YOUTUBE_TODAY("유튜브 오늘 영상 재생", "▶️"),
+    LAUNCH_APP("앱 실행", "📱"),
+    OPEN_URL("링크 열기", "🔗"),
+    SOUND_MODE("소리 모드 바꾸기", "🔔"),
+    MEDIA_VOLUME("미디어 볼륨 맞추기", "🔊"),
+    NOTIFY("알림 띄우기", "💬");
 
     val opensScreen get() = this == YOUTUBE_TODAY || this == LAUNCH_APP || this == OPEN_URL
 }
@@ -68,6 +96,16 @@ class Action(
         ActionType.NOTIFY -> "알림: " + text.ifBlank { "(내용 없음)" }
     }
 
+    /** A few words for the routine list. */
+    fun shortSummary(): String = type.emoji + " " + when (type) {
+        ActionType.YOUTUBE_TODAY -> "유튜브" + if (channels.size == 1) " · ${channels[0].name}" else if (channels.size > 1) " · 채널 ${channels.size}개" else ""
+        ActionType.LAUNCH_APP -> appLabel.ifBlank { "앱 실행" }
+        ActionType.OPEN_URL -> "링크"
+        ActionType.SOUND_MODE -> ringerLabel(ringerMode)
+        ActionType.MEDIA_VOLUME -> "볼륨 $volume%"
+        ActionType.NOTIFY -> "알림"
+    }
+
     companion object {
         fun ringerLabel(mode: Int) = when (mode) { 0 -> "무음"; 1 -> "진동"; else -> "소리" }
 
@@ -89,6 +127,7 @@ class Action(
 class Routine(
     var id: Int,
     var name: String = "",
+    var categoryId: Int = Category.NONE,
     var enabled: Boolean = true,
     var trigger: TriggerType = TriggerType.BT_CONNECT,
     var devices: MutableList<Device> = mutableListOf(),
@@ -105,7 +144,7 @@ class Routine(
     var lastRunDate: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject()
-        .put("id", id).put("name", name).put("enabled", enabled)
+        .put("id", id).put("name", name).put("categoryId", categoryId).put("enabled", enabled)
         .put("trigger", trigger.name)
         .put("devices", JSONArray().apply {
             devices.forEach { put(JSONObject().put("address", it.address).put("name", it.name)) }
@@ -150,6 +189,7 @@ class Routine(
         fun fromJson(o: JSONObject) = Routine(
             id = o.getInt("id"),
             name = o.optString("name"),
+            categoryId = o.optInt("categoryId", Category.NONE),
             enabled = o.optBoolean("enabled", true),
             trigger = TriggerType.valueOf(o.optString("trigger", "BT_CONNECT")),
             devices = o.optJSONArray("devices").objects()

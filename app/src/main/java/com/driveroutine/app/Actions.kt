@@ -63,7 +63,7 @@ object Actions {
             Result(true, "미디어 볼륨 ${a.volume}%")
         }
         ActionType.NOTIFY -> {
-            notify(ctx, "드라이브 루틴", a.text.ifBlank { "루틴이 실행됐어요" }, null)
+            notify(ctx, "나만의 루틴", a.text.ifBlank { "루틴이 실행됐어요" }, null)
             Result(true, "알림: ${a.text}")
         }
     }

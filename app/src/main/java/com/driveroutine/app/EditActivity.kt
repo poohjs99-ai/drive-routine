@@ -25,7 +25,8 @@ class EditActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val id = intent.getIntExtra("id", -1)
-        r = Store.routine(this, id)?.copy() ?: Routine(id = -1, oncePerDay = false)
+        r = Store.routine(this, id)?.copy()
+            ?: Routine(id = -1, categoryId = intent.getIntExtra("categoryId", Category.NONE))
         render()
     }
 
@@ -37,6 +38,7 @@ class EditActivity : BaseActivity() {
             addView(title("이름"))
             addView(edit(r.name, "예: 출근길 유튜브") { r.name = it })
         }
+        categoryCard()
         triggerCard()
         conditionCard()
         actionsCard()
@@ -47,15 +49,33 @@ class EditActivity : BaseActivity() {
         if (!isNew) root.addView(button("이 루틴 삭제", danger = true) { delete() }, block(top = 16))
     }
 
+    // -------------------------------------------------------------- category
+
+    private fun categoryCard() = card {
+        addView(title("카테고리"))
+        val categories = Store.categories(this@EditActivity)
+        val row = LinearLayout(context)
+        (categories + Category.uncategorized).forEach { c ->
+            row.addView(chip("${c.emoji} ${c.name}", r.categoryId == c.id ||
+                (c.id == Category.NONE && categories.none { it.id == r.categoryId }), c.color) {
+                r.categoryId = c.id; render()
+            })
+        }
+        addView(android.widget.HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+        })
+    }
+
     // --------------------------------------------------------------- trigger
 
     private fun triggerCard() = card {
         addView(title("1. 언제 (트리거)"))
-        addView(button("${r.trigger.label}  ▾") {
+        addView(button("${r.trigger.emoji}  ${r.trigger.label}  ▾") {
             val types = TriggerType.values()
             AlertDialog.Builder(this@EditActivity)
                 .setTitle("트리거 선택")
-                .setSingleChoiceItems(types.map { it.label }.toTypedArray(), types.indexOf(r.trigger)) { d, i ->
+                .setSingleChoiceItems(types.map { "${it.emoji}  ${it.label}" }.toTypedArray(), types.indexOf(r.trigger)) { d, i ->
                     r.trigger = types[i]; d.dismiss(); render()
                 }
                 .show()
@@ -171,7 +191,7 @@ class EditActivity : BaseActivity() {
             val types = ActionType.values()
             AlertDialog.Builder(this@EditActivity)
                 .setTitle("동작 선택")
-                .setItems(types.map { it.label }.toTypedArray()) { _, i ->
+                .setItems(types.map { "${it.emoji}  ${it.label}" }.toTypedArray()) { _, i ->
                     val a = Action(types[i])
                     r.actions += a
                     render()
@@ -183,7 +203,7 @@ class EditActivity : BaseActivity() {
 
     private fun actionBox(parent: LinearLayout, index: Int, a: Action) = box(parent) {
         addView(row(
-            label("${index + 1}. ${a.type.label}", bold = true).apply { layoutParams = weight1() },
+            label("${index + 1}.  ${a.type.emoji} ${a.type.label}", bold = true).apply { layoutParams = weight1() },
             TextView(context).apply {
                 text = "✕"; textSize = 18f; setTextColor(subText)
                 setPadding(dp(14), dp(4), dp(4), dp(4))
