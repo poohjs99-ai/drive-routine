@@ -27,24 +27,24 @@ object Actions {
             val v = findVideo(a)
             if (v == null) Result(false, "오늘 올라온 영상 없음")
             else {
-                openScreen(ctx, youtubeIntent(v.id), fromForeground, "▶ ${v.channel}", v.title)
-                Result(true, "유튜브 재생: [${v.channel}] ${v.title}")
+                val how = openScreen(ctx, youtubeIntent(v.id), fromForeground, "▶ ${v.channel}", v.title)
+                Result(true, "유튜브 재생: [${v.channel}] ${v.title} ($how)")
             }
         }
         ActionType.LAUNCH_APP -> {
             val intent = ctx.packageManager.getLaunchIntentForPackage(a.pkg)
             if (intent == null) Result(false, "앱을 찾을 수 없음: ${a.appLabel}")
             else {
-                openScreen(ctx, intent, fromForeground, a.appLabel, "눌러서 열기")
-                Result(true, "${a.appLabel} 실행")
+                val how = openScreen(ctx, intent, fromForeground, a.appLabel, "눌러서 열기")
+                Result(true, "${a.appLabel} 실행 ($how)")
             }
         }
         ActionType.OPEN_URL -> {
             if (a.url.isBlank()) Result(false, "링크가 비어 있음")
             else {
                 val url = if (a.url.contains("://")) a.url.trim() else "https://" + a.url.trim()
-                openScreen(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(url)), fromForeground, "링크 열기", url)
-                Result(true, "링크 열기")
+                val how = openScreen(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(url)), fromForeground, "링크 열기", url)
+                Result(true, "링크 열기 ($how)")
             }
         }
         ActionType.SOUND_MODE -> {
@@ -67,7 +67,7 @@ object Actions {
             Result(true, "알림: ${a.text}")
         }
         ActionType.MUSIC -> {
-            val open = { i: Intent -> openScreen(ctx, i, fromForeground, "🎵 ${a.musicApp}", "눌러서 음악 재생") }
+            val open = { i: Intent -> openScreen(ctx, i, fromForeground, "🎵 ${a.musicApp}", "눌러서 음악 재생"); Unit }
             val msg = when (a.music) {
                 Music.Mode.RESUME -> Music.resume(ctx, a.musicPkg, open)
                 Music.Mode.PLAYLIST ->
@@ -150,19 +150,38 @@ object Actions {
      * Android only lets a background app open a screen when "display over
      * other apps" is allowed; otherwise a tappable notification is posted.
      */
-    private fun openScreen(ctx: Context, intent: Intent, fromForeground: Boolean, title: String, text: String) {
+    private const val PENDING_ID = 99
+
+    /**
+     * Opens a screen and says how it went, for the run log. Android only lets
+     * a background app open a screen when "display over other apps" is on;
+     * otherwise a tappable notification is posted. A locked phone wakes up
+     * and asks to be unlocked first (OpenActivity), with the notification as
+     * a backup if the unlock is skipped.
+     */
+    private fun openScreen(ctx: Context, intent: Intent, fromForeground: Boolean, title: String, text: String): String {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (fromForeground || Settings.canDrawOverlays(ctx)) {
-            try {
-                ctx.startActivity(intent)
-            } catch (e: ActivityNotFoundException) {
+        if (fromForeground) {
+            try { ctx.startActivity(intent) } catch (e: ActivityNotFoundException) {
                 if (intent.`package` == null) throw e
                 ctx.startActivity(Intent(intent).setPackage(null))
             }
-            return
+            return "화면에 열림"
         }
-        notify(ctx, title, text, intent)
+        if (!Settings.canDrawOverlays(ctx)) {
+            notify(ctx, title, text, intent)
+            return "알림으로 보냄 · '다른 앱 위에 표시'를 허용하면 바로 열려요"
+        }
+        val locked = ctx.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
+        if (locked) notify(ctx, title, text, intent, PENDING_ID)
+        ctx.startActivity(Intent(ctx, OpenActivity::class.java)
+            .putExtra(OpenActivity.EXTRA_TARGET, intent)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        return if (locked) "잠금 화면이라 잠금 해제를 요청함" else "화면에 열림"
     }
+
+    /** Removes the backup notification once the screen has opened. */
+    fun cancelPending(ctx: Context) = ctx.getSystemService(NotificationManager::class.java).cancel(PENDING_ID)
 
     fun ensureChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -172,9 +191,9 @@ object Actions {
         )
     }
 
-    private fun notify(ctx: Context, title: String, text: String, intent: Intent?) {
+    private fun notify(ctx: Context, title: String, text: String, intent: Intent?, fixedId: Int? = null) {
         ensureChannels(ctx)
-        val id = notifId.incrementAndGet()
+        val id = fixedId ?: notifId.incrementAndGet()
         val b = Notification.Builder(ctx, CHANNEL_ROUTINE)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(title)
