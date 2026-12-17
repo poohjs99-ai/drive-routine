@@ -42,6 +42,7 @@ class EditActivity : BaseActivity() {
         triggerCard()
         conditionCard()
         actionsCard()
+        endCard()
 
         root.addView(button("저장", filled = true) { save() }, block(top = 4, bottom = 8))
         root.addView(button("▶  지금 테스트 실행") { test() }, block(bottom = 8))
@@ -71,15 +72,7 @@ class EditActivity : BaseActivity() {
 
     private fun triggerCard() = card {
         addView(title("1. 언제 (트리거)"))
-        addView(button("${r.trigger.emoji}  ${r.trigger.label}  ▾") {
-            val types = TriggerType.values()
-            AlertDialog.Builder(this@EditActivity)
-                .setTitle("트리거 선택")
-                .setSingleChoiceItems(types.map { "${it.emoji}  ${it.label}" }.toTypedArray(), types.indexOf(r.trigger)) { d, i ->
-                    r.trigger = types[i]; d.dismiss(); render()
-                }
-                .show()
-        }, block())
+        addView(button("${r.trigger.emoji}  ${r.trigger.label}  ▾") { pickTrigger() }, block())
 
         when {
             r.trigger.isBluetooth -> {
@@ -101,14 +94,210 @@ class EditActivity : BaseActivity() {
                 ))
                 addView(button("지금 연결된 와이파이 추가") { addCurrentWifi() }, block(top = 4))
             }
-            r.trigger == TriggerType.TIME -> {
+            r.trigger.isPlace -> {
+                addView(edit(r.placeName, "장소 이름 (예: 회사)") { r.placeName = it })
+                addView(hint(if (r.hasLocation) "📍 %.5f, %.5f".format(r.lat, r.lng) else "아직 위치를 정하지 않았어요."))
+                addView(button("지금 있는 곳으로 정하기") { useCurrentLocation() }, block(top = 4))
+                var typed = ""
                 addView(row(
-                    label("매일  "),
-                    button(Routine.fmt(r.atMinute)) { pickTime(r.atMinute) { r.atMinute = it } },
-                    label("  에 실행")
+                    edit("", "좌표 또는 구글 지도 링크 붙여넣기") { typed = it }.apply { layoutParams = weight1() },
+                    button("적용") { applyCoordinates(typed) }
                 ))
+                addView(label("반경", 14f).apply { setPadding(0, dp(10), 0, dp(6)) })
+                addView(chipRow(listOf(100, 200, 500, 1000), r.radius, { if (it < 1000) "${it}m" else "1km" }) { r.radius = it })
             }
-            else -> addView(hint("충전기를 ${if (r.trigger == TriggerType.POWER_CONNECT) "꽂을" else "뺄"} 때 실행해요."))
+            r.trigger.isActivity -> {
+                addView(label("어떤 활동", 14f).apply { setPadding(0, dp(6), 0, dp(6)) })
+                addView(chipRow(ACTIVITIES.keys.toList(), r.activity, { ACTIVITIES[it]!! }) { r.activity = it })
+                addView(hint("휴대폰 움직임으로 추정해서, 실제보다 1~2분 늦게 알아챌 수 있어요."))
+            }
+            r.trigger == TriggerType.TIME -> addView(row(
+                label("매일  "),
+                button(Routine.fmt(r.atMinute)) { pickTime(r.atMinute) { r.atMinute = it } },
+                label("  에 실행")
+            ))
+            r.trigger == TriggerType.INTERVAL -> {
+                addView(chipRow(listOf(15, 30, 60, 120, 180, 360), r.intervalMin, { Routine.intervalLabel(it) }) { r.intervalMin = it })
+                addView(hint("시계에 맞춰 실행해요 (30분마다 = 매시 00분, 30분). 아래 '시간대'로 범위를 정할 수 있어요."))
+            }
+            r.trigger.isSun -> {
+                addView(chipRow(listOf(-60, -30, 0, 30, 60), r.sunOffset,
+                    { when { it < 0 -> "${-it}분 전"; it > 0 -> "${it}분 후"; else -> "정각" } }) { r.sunOffset = it })
+                addView(hint(if (r.hasLocation) "내 위치 기준 (%.2f, %.2f)".format(r.lat, r.lng) else "서울 기준이에요. 다른 지역이면 위치를 정해 주세요."))
+                addView(button("지금 있는 곳 기준으로") { useCurrentLocation() }, block(top = 4))
+            }
+            r.trigger.isCalendar -> {
+                addView(edit(r.keyword, "일정 제목에 들어간 단어 (비우면 모든 일정)") { r.keyword = it })
+                addView(hint("하루 종일 일정은 제외해요. 휴대폰 캘린더(삼성·구글)의 일정을 읽어요."))
+            }
+            r.trigger.isBattery -> {
+                val value = label("${r.battery}%", 16f, bold = true)
+                addView(value)
+                addView(android.widget.SeekBar(context).apply {
+                    max = 95; progress = r.battery - 5
+                    setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(s: android.widget.SeekBar?, p: Int, u: Boolean) {
+                            r.battery = p + 5; value.text = "${r.battery}%"
+                        }
+                        override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
+                        override fun onStopTrackingTouch(s: android.widget.SeekBar?) {}
+                    })
+                })
+            }
+            r.trigger == TriggerType.APP_OPENED ->
+                addView(button(if (r.appLabel.isBlank()) "앱 선택" else "${r.appLabel}  ▾") {
+                    pickApp(allowAny = false) { pkg, label -> r.appPkg = pkg; r.appLabel = label; render() }
+                }, block())
+            r.trigger == TriggerType.NOTIFICATION -> {
+                addView(button(if (r.appPkg.isBlank()) "모든 앱  ▾" else "${r.appLabel}  ▾") {
+                    pickApp(allowAny = true) { pkg, label -> r.appPkg = pkg; r.appLabel = label; render() }
+                }, block())
+                addView(edit(r.keyword, "알림에 들어간 단어 (비우면 모든 알림)") { r.keyword = it })
+            }
+            r.trigger == TriggerType.SHORTCUT -> {
+                addView(hint("홈 화면에 이 루틴 버튼을 만들어요. 누르면 조건 없이 바로 실행돼요."))
+                addView(button("홈 화면에 버튼 추가") { addShortcut() }, block(top = 4))
+            }
+            r.trigger == TriggerType.NFC -> {
+                addView(hint(if (r.tagId.isBlank()) "아직 등록한 태그가 없어요. 쓰기 가능한 NFC 스티커(NTAG213 등)를 준비해 주세요."
+                    else "🏷️ 태그 등록됨. 휴대폰 잠금을 풀고 태그에 대면 실행돼요."))
+                addView(button(if (waitingForTag) "태그를 휴대폰 뒷면에 대 주세요…" else "NFC 태그 등록") { startTagWrite() }, block(top = 4))
+            }
+            r.trigger == TriggerType.SHAKE -> addView(hint("휴대폰을 세게 세 번 흔들면 실행돼요. 화면이 꺼져 있으면 동작하지 않을 수 있어요."))
+            r.trigger == TriggerType.FACE_DOWN || r.trigger == TriggerType.FACE_UP ->
+                addView(hint("책상 위에 화면이 바닥을 향하게 1~2초 두면 '뒤집힘'으로 봐요."))
+            else -> addView(hint(r.trigger.label + " 때 실행해요."))
+        }
+    }
+
+    /** Trigger list grouped under headings, in one scrolling dialog. */
+    private fun pickTrigger() {
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(8)) }
+        val dialog = AlertDialog.Builder(this).setTitle("트리거 선택")
+            .setView(android.widget.ScrollView(this).apply { addView(list) })
+            .setNegativeButton("닫기", null).create()
+        TriggerGroup.values().forEach { g ->
+            list.addView(label(g.label, 13f, bold = true).apply {
+                setTextColor(subText); setPadding(dp(12), dp(14), 0, dp(4))
+            })
+            TriggerType.values().filter { it.group == g }.forEach { t ->
+                list.addView(TextView(this).apply {
+                    text = "${t.emoji}   ${t.label}"
+                    textSize = 16f
+                    setPadding(dp(12), dp(12), dp(12), dp(12))
+                    if (t == r.trigger) {
+                        setTypeface(typeface, android.graphics.Typeface.BOLD)
+                        background = rounded(tint(accent, 0x14), 12)
+                    }
+                    setOnClickListener { r.trigger = t; dialog.dismiss(); render() }
+                })
+            }
+        }
+        dialog.show()
+    }
+
+    private fun <T> chipRow(options: List<T>, current: T, labelOf: (T) -> String, onPick: (T) -> Unit) =
+        android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(LinearLayout(context).apply {
+                options.forEach { o -> addView(chip(labelOf(o), o == current) { onPick(o); render() }) }
+            })
+        }
+
+    private fun useCurrentLocation() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 12)
+            return
+        }
+        toast("위치를 찾는 중…")
+        Places.current(this) { loc ->
+            if (loc == null) toast("위치를 못 찾았어요. GPS가 켜져 있는지 확인해 주세요.")
+            else { r.lat = loc.latitude; r.lng = loc.longitude; render() }
+        }
+    }
+
+    /** Accepts "37.5,127.0" or a Google Maps link with @lat,lng or q=lat,lng. */
+    private fun applyCoordinates(text: String) {
+        val m = Regex("(-?\\d{1,2}\\.\\d+)\\s*,\\s*(-?\\d{1,3}\\.\\d+)").find(text)
+            ?: return toast("좌표를 찾지 못했어요. 예: 37.5665, 126.9780")
+        r.lat = m.groupValues[1].toDouble(); r.lng = m.groupValues[2].toDouble()
+        render()
+    }
+
+    private fun addShortcut() {
+        if (isNew) return toast("먼저 저장한 뒤에 버튼을 만들 수 있어요")
+        val sm = getSystemService(android.content.pm.ShortcutManager::class.java)
+        if (!sm.isRequestPinShortcutSupported) return toast("이 홈 화면은 버튼 추가를 지원하지 않아요")
+        val intent = Intent(this, RunActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("id", r.id)
+        val info = android.content.pm.ShortcutInfo.Builder(this, "routine-${r.id}")
+            .setShortLabel(r.name.ifBlank { "루틴" }.take(12))
+            .setIcon(android.graphics.drawable.Icon.createWithResource(this, R.mipmap.ic_launcher))
+            .setIntent(intent)
+            .build()
+        sm.requestPinShortcut(info, null)
+    }
+
+    // ------------------------------------------------------------------- NFC
+
+    private var waitingForTag = false
+
+    private fun startTagWrite() {
+        val adapter = android.nfc.NfcAdapter.getDefaultAdapter(this) ?: return toast("이 휴대폰은 NFC가 없어요")
+        if (!adapter.isEnabled) {
+            toast("NFC를 켜 주세요")
+            startActivity(Intent(android.provider.Settings.ACTION_NFC_SETTINGS))
+            return
+        }
+        waitingForTag = true
+        enableTagDispatch()
+        render()
+    }
+
+    private fun enableTagDispatch() {
+        val adapter = android.nfc.NfcAdapter.getDefaultAdapter(this) ?: return
+        val flags = if (Build.VERSION.SDK_INT >= 31) android.app.PendingIntent.FLAG_MUTABLE else 0
+        val pi = android.app.PendingIntent.getActivity(this, 0,
+            Intent(this, javaClass).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), flags)
+        adapter.enableForegroundDispatch(this, pi, null, null)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (waitingForTag) enableTagDispatch()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        android.nfc.NfcAdapter.getDefaultAdapter(this)?.disableForegroundDispatch(this)
+    }
+
+    /** Writes myroutine://tag/<id> plus this app's record, so the tag opens the app by itself. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (!waitingForTag) return
+        @Suppress("DEPRECATION")
+        val tag = intent.getParcelableExtra<android.nfc.Tag>(android.nfc.NfcAdapter.EXTRA_TAG) ?: return
+        val id = r.tagId.ifBlank { java.util.UUID.randomUUID().toString().take(8) }
+        val msg = android.nfc.NdefMessage(arrayOf(
+            android.nfc.NdefRecord.createUri("${NfcActivity.SCHEME}://tag/$id"),
+            android.nfc.NdefRecord.createApplicationRecord(packageName),
+        ))
+        thread {
+            val ok = try {
+                val ndef = android.nfc.tech.Ndef.get(tag)
+                if (ndef != null) {
+                    ndef.connect(); ndef.writeNdefMessage(msg); ndef.close(); true
+                } else {
+                    val f = android.nfc.tech.NdefFormatable.get(tag) ?: throw RuntimeException()
+                    f.connect(); f.format(msg); f.close(); true
+                }
+            } catch (e: Exception) { false }
+            main.post {
+                waitingForTag = false
+                if (ok) { r.tagId = id; toast("태그를 등록했어요. 저장을 눌러 주세요") }
+                else toast("태그에 쓰지 못했어요. 쓰기 가능한 NFC 스티커인지 확인해 주세요")
+                render()
+            }
         }
     }
 
@@ -148,33 +337,54 @@ class EditActivity : BaseActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED) return
-        when (requestCode) { 10 -> pickDevices(); 11 -> addCurrentWifi() }
+        when (requestCode) { 10 -> pickDevices(); 11 -> addCurrentWifi(); 12 -> useCurrentLocation() }
     }
 
     // ------------------------------------------------------------ conditions
 
-    private fun conditionCard() = card {
-        addView(title("2. 조건"))
-        if (r.trigger != TriggerType.TIME) {
-            addView(switchRow("시간대 정하기", r.timeLimit) { r.timeLimit = it; render() })
-            if (r.timeLimit) addView(row(
-                button(Routine.fmt(r.startMinute)) { pickTime(r.startMinute) { r.startMinute = it } },
-                label("  부터  "),
-                button(Routine.fmt(r.endMinute)) { pickTime(r.endMinute) { r.endMinute = it } },
-                label("  까지")
-            ))
-        }
-        addView(label("요일").apply { setPadding(0, dp(10), 0, dp(2)) })
-        addView(LinearLayout(context).apply {
-            (1..7).forEach { d ->
-                addView(CheckBox(context).apply {
-                    text = Routine.dayName(d)
-                    isChecked = d in r.days
-                    setOnCheckedChangeListener { _, on -> if (on) r.days += d else r.days -= d }
-                }, weight1())
+    private fun conditionCard() {
+        if (!r.trigger.hasConditions) return
+        card {
+            addView(title("2. 조건"))
+            if (r.trigger.hasTimeWindow) {
+                addView(switchRow("시간대 정하기", r.timeLimit) { r.timeLimit = it; render() })
+                if (r.timeLimit) addView(row(
+                    button(Routine.fmt(r.startMinute)) { pickTime(r.startMinute) { r.startMinute = it } },
+                    label("  부터  "),
+                    button(Routine.fmt(r.endMinute)) { pickTime(r.endMinute) { r.endMinute = it } },
+                    label("  까지")
+                ))
             }
-        })
-        addView(switchRow("하루에 한 번만 실행", r.oncePerDay) { r.oncePerDay = it })
+            addView(label("요일").apply { setPadding(0, dp(10), 0, dp(2)) })
+            addView(LinearLayout(context).apply {
+                (1..7).forEach { d ->
+                    addView(CheckBox(context).apply {
+                        text = Routine.dayName(d)
+                        isChecked = d in r.days
+                        setOnCheckedChangeListener { _, on -> if (on) r.days += d else r.days -= d }
+                    }, weight1())
+                }
+            })
+            addView(switchRow("하루에 한 번만 실행", r.oncePerDay) { r.oncePerDay = it })
+        }
+    }
+
+    /** "끝나면 되돌리기": put sound mode and volume back when the opposite event comes. */
+    private fun endCard() {
+        val end = r.trigger.endLabel ?: return
+        card {
+            addView(title("4. 끝났을 때"))
+            if (!r.restorable) {
+                addView(hint("소리 모드·미디어 볼륨 동작이 있으면, $end 원래대로 되돌릴 수 있어요."))
+                return@card
+            }
+            addView(chipRow(listOf(false, true), r.restoreOnEnd, { if (it) "원래대로 되돌리기" else "그대로 두기" }) {
+                r.restoreOnEnd = it
+            })
+            addView(hint(if (r.restoreOnEnd)
+                "$end 루틴 실행 전의 소리 모드와 미디어 볼륨으로 되돌려요. 앱 실행·링크 같은 동작은 되돌리지 않아요."
+            else "$end 바뀐 소리 설정을 그대로 둬요."))
+        }
     }
 
     private fun pickTime(current: Int, save: (Int) -> Unit) {
@@ -274,7 +484,9 @@ class EditActivity : BaseActivity() {
         }
     }
 
-    private fun pickApp(a: Action) {
+    private fun pickApp(a: Action) = pickApp(allowAny = false) { pkg, label -> a.pkg = pkg; a.appLabel = label; render() }
+
+    private fun pickApp(allowAny: Boolean, onPick: (String, String) -> Unit) {
         toast("앱 목록을 불러오는 중…")
         thread {
             val pm = packageManager
@@ -284,12 +496,11 @@ class EditActivity : BaseActivity() {
                 .filter { it.first != packageName }
                 .distinctBy { it.first }
                 .sortedBy { it.second }
+            val choices = (if (allowAny) listOf("" to "모든 앱") else emptyList()) + apps
             main.post {
                 AlertDialog.Builder(this)
-                    .setTitle("실행할 앱")
-                    .setItems(apps.map { it.second }.toTypedArray()) { _, i ->
-                        a.pkg = apps[i].first; a.appLabel = apps[i].second; render()
-                    }
+                    .setTitle("앱 선택")
+                    .setItems(choices.map { it.second }.toTypedArray()) { _, i -> onPick(choices[i].first, choices[i].second) }
                     .show()
             }
         }
@@ -300,6 +511,9 @@ class EditActivity : BaseActivity() {
     private fun problem(): String? = when {
         r.trigger.isBluetooth && r.devices.isEmpty() -> "블루투스 기기를 골라 주세요"
         r.trigger.isWifi && r.ssids.isEmpty() -> "와이파이 이름을 추가해 주세요"
+        r.trigger.isPlace && !r.hasLocation -> "장소 위치를 정해 주세요"
+        r.trigger == TriggerType.APP_OPENED && r.appPkg.isBlank() -> "앱을 골라 주세요"
+        r.trigger == TriggerType.NFC && r.tagId.isBlank() -> "NFC 태그를 등록해 주세요"
         r.days.isEmpty() -> "요일을 하나 이상 골라 주세요"
         r.actions.isEmpty() -> "동작을 하나 이상 추가해 주세요"
         r.actions.any { it.type == ActionType.YOUTUBE_TODAY && it.channels.isEmpty() } -> "유튜브 채널을 추가해 주세요"

@@ -68,6 +68,35 @@ object Actions {
         }
     }
 
+    // ------------------------------------------------------------- restore
+
+    /** The sound settings a routine may change, saved so they can be put back. */
+    fun snapshot(ctx: Context): org.json.JSONObject {
+        val audio = ctx.getSystemService(AudioManager::class.java)
+        return org.json.JSONObject()
+            .put("ringer", audio.ringerMode)
+            .put("volume", audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+    }
+
+    fun restore(ctx: Context, snap: org.json.JSONObject): String {
+        val audio = ctx.getSystemService(AudioManager::class.java)
+        val parts = mutableListOf<String>()
+        if (snap.has("volume")) {
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, snap.getInt("volume"), 0)
+            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            parts += "미디어 볼륨 ${Math.round(snap.getInt("volume") * 100f / max)}%"
+        }
+        if (snap.has("ringer")) {
+            try {
+                audio.ringerMode = snap.getInt("ringer")
+                parts += "소리 모드 ${Action.ringerLabel(snap.getInt("ringer"))}"
+            } catch (e: SecurityException) {
+                parts += "소리 모드는 권한이 없어 못 되돌림"
+            }
+        }
+        return parts.joinToString(", ") + "(으)로 되돌림"
+    }
+
     // ------------------------------------------------------------- youtube
 
     /**

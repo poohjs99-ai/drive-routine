@@ -34,19 +34,112 @@ class Category(var id: Int, var name: String, var emoji: String, var color: Int)
     }
 }
 
-enum class TriggerType(val label: String, val emoji: String) {
-    BT_CONNECT("블루투스 기기 연결", "🔗"),
-    BT_DISCONNECT("블루투스 기기 연결 해제", "👋"),
-    TIME("특정 시각", "⏰"),
-    WIFI_CONNECT("와이파이 연결", "📶"),
-    WIFI_DISCONNECT("와이파이 연결 해제", "🚪"),
-    POWER_CONNECT("충전 시작", "🔌"),
-    POWER_DISCONNECT("충전 해제", "🔋");
+enum class TriggerGroup(val label: String) {
+    CONNECT("연결"),
+    PLACE("장소·움직임"),
+    TIME("시간"),
+    PHONE("휴대폰 상태"),
+    APPS("앱·소통"),
+    MANUAL("직접 실행"),
+}
+
+enum class TriggerType(val label: String, val emoji: String, val group: TriggerGroup) {
+    BT_CONNECT("블루투스 기기 연결", "🔗", TriggerGroup.CONNECT),
+    BT_DISCONNECT("블루투스 기기 연결 해제", "👋", TriggerGroup.CONNECT),
+    WIFI_CONNECT("와이파이 연결", "📶", TriggerGroup.CONNECT),
+    WIFI_DISCONNECT("와이파이 연결 해제", "🚪", TriggerGroup.CONNECT),
+    HEADSET_PLUG("유선 이어폰 꽂음", "🎧", TriggerGroup.CONNECT),
+    HEADSET_UNPLUG("유선 이어폰 뺌", "🔇", TriggerGroup.CONNECT),
+
+    PLACE_ENTER("장소 도착", "📍", TriggerGroup.PLACE),
+    PLACE_EXIT("장소 떠남", "🏃", TriggerGroup.PLACE),
+    ACTIVITY_START("활동 시작 (운전·걷기 등)", "🚘", TriggerGroup.PLACE),
+    ACTIVITY_END("활동 끝남", "🅿️", TriggerGroup.PLACE),
+    SHAKE("휴대폰 흔들기", "📳", TriggerGroup.PLACE),
+    FACE_DOWN("화면이 바닥으로 뒤집힘", "🙃", TriggerGroup.PLACE),
+    FACE_UP("뒤집힌 휴대폰을 다시 듦", "🙂", TriggerGroup.PLACE),
+
+    TIME("특정 시각", "⏰", TriggerGroup.TIME),
+    INTERVAL("주기적으로 반복", "🔁", TriggerGroup.TIME),
+    SUNRISE("일출", "🌅", TriggerGroup.TIME),
+    SUNSET("일몰", "🌇", TriggerGroup.TIME),
+    CALENDAR_START("캘린더 일정 시작", "📅", TriggerGroup.TIME),
+    CALENDAR_END("캘린더 일정 끝남", "🗓️", TriggerGroup.TIME),
+
+    POWER_CONNECT("충전 시작", "🔌", TriggerGroup.PHONE),
+    POWER_DISCONNECT("충전 해제", "🔋", TriggerGroup.PHONE),
+    BATTERY_BELOW("배터리가 정한 %보다 낮아짐", "🪫", TriggerGroup.PHONE),
+    BATTERY_ABOVE("배터리가 정한 %보다 높아짐", "🔋", TriggerGroup.PHONE),
+    SCREEN_ON("화면 켜짐", "💡", TriggerGroup.PHONE),
+    SCREEN_OFF("화면 꺼짐", "🌑", TriggerGroup.PHONE),
+    UNLOCK("잠금 해제", "🔓", TriggerGroup.PHONE),
+    AIRPLANE_ON("비행기 모드 켜짐", "✈️", TriggerGroup.PHONE),
+    AIRPLANE_OFF("비행기 모드 꺼짐", "🛬", TriggerGroup.PHONE),
+    DND_ON("방해 금지 켜짐", "⛔", TriggerGroup.PHONE),
+    DND_OFF("방해 금지 꺼짐", "🔔", TriggerGroup.PHONE),
+    BOOT("휴대폰 켜짐(재시작)", "📱", TriggerGroup.PHONE),
+
+    APP_OPENED("특정 앱을 열었을 때", "🚀", TriggerGroup.APPS),
+    NOTIFICATION("알림을 받았을 때", "💬", TriggerGroup.APPS),
+    CALL_RINGING("전화가 올 때", "📞", TriggerGroup.APPS),
+    CALL_ENDED("통화가 끝났을 때", "☎️", TriggerGroup.APPS),
+
+    SHORTCUT("홈 화면 버튼", "👆", TriggerGroup.MANUAL),
+    NFC("NFC 태그", "🏷️", TriggerGroup.MANUAL),
+    ;
 
     val isBluetooth get() = this == BT_CONNECT || this == BT_DISCONNECT
     val isWifi get() = this == WIFI_CONNECT || this == WIFI_DISCONNECT
     val isPower get() = this == POWER_CONNECT || this == POWER_DISCONNECT
+    val isPlace get() = this == PLACE_ENTER || this == PLACE_EXIT
+    val isActivity get() = this == ACTIVITY_START || this == ACTIVITY_END
+    val isSun get() = this == SUNRISE || this == SUNSET
+    val isCalendar get() = this == CALENDAR_START || this == CALENDAR_END
+    val isBattery get() = this == BATTERY_BELOW || this == BATTERY_ABOVE
+
+    /** The event that ends what this one started, used to restore sound settings. */
+    val opposite: TriggerType?
+        get() = when (this) {
+            BT_CONNECT -> BT_DISCONNECT; BT_DISCONNECT -> BT_CONNECT
+            WIFI_CONNECT -> WIFI_DISCONNECT; WIFI_DISCONNECT -> WIFI_CONNECT
+            HEADSET_PLUG -> HEADSET_UNPLUG; HEADSET_UNPLUG -> HEADSET_PLUG
+            PLACE_ENTER -> PLACE_EXIT; PLACE_EXIT -> PLACE_ENTER
+            ACTIVITY_START -> ACTIVITY_END; ACTIVITY_END -> ACTIVITY_START
+            FACE_DOWN -> FACE_UP; FACE_UP -> FACE_DOWN
+            CALENDAR_START -> CALENDAR_END; CALENDAR_END -> CALENDAR_START
+            POWER_CONNECT -> POWER_DISCONNECT; POWER_DISCONNECT -> POWER_CONNECT
+            BATTERY_BELOW -> BATTERY_ABOVE; BATTERY_ABOVE -> BATTERY_BELOW
+            SCREEN_ON -> SCREEN_OFF; SCREEN_OFF -> SCREEN_ON; UNLOCK -> SCREEN_OFF
+            AIRPLANE_ON -> AIRPLANE_OFF; AIRPLANE_OFF -> AIRPLANE_ON
+            DND_ON -> DND_OFF; DND_OFF -> DND_ON
+            CALL_RINGING -> CALL_ENDED
+            else -> null
+        }
+
+    /** Words for "when it ends", shown next to the restore option. */
+    val endLabel: String?
+        get() = opposite?.let {
+            when (this) {
+                ACTIVITY_START -> "활동이 끝나면"
+                PLACE_ENTER -> "장소를 떠나면"
+                CALL_RINGING -> "통화가 끝나면"
+                else -> "'${it.label}' 때"
+            }
+        }
+
+    /** Conditions (time window, days) make no sense for a button the user presses. */
+    val hasConditions get() = this != SHORTCUT
+    val hasTimeWindow get() = this != TIME && !isSun && this != SHORTCUT
 }
+
+/** Google's activity types, with the words shown for them. */
+val ACTIVITIES = linkedMapOf(
+    "IN_VEHICLE" to "🚗 차량 이동",
+    "WALKING" to "🚶 걷기",
+    "RUNNING" to "🏃 달리기",
+    "ON_BICYCLE" to "🚴 자전거",
+    "STILL" to "🧍 가만히 있기",
+)
 
 enum class ActionType(val label: String, val emoji: String) {
     YOUTUBE_TODAY("유튜브 오늘 영상 재생", "▶️"),
@@ -142,7 +235,25 @@ class Routine(
     var oncePerDay: Boolean = false,
     var actions: MutableList<Action> = mutableListOf(),
     var lastRunDate: String = "",
+    // Settings of the other triggers; each type uses its own.
+    var placeName: String = "",
+    var lat: Double = Double.NaN,
+    var lng: Double = Double.NaN,
+    var radius: Int = 200,
+    var activity: String = "IN_VEHICLE",
+    var battery: Int = 20,
+    var appPkg: String = "",
+    var appLabel: String = "",
+    var keyword: String = "",
+    var intervalMin: Int = 60,
+    var sunOffset: Int = 0,
+    var tagId: String = "",
+    /** When the opposite event comes, put the sound mode and volume back. */
+    var restoreOnEnd: Boolean = false,
 ) {
+    val hasLocation get() = !lat.isNaN() && !lng.isNaN()
+    val restorable get() = actions.any { it.type == ActionType.SOUND_MODE || it.type == ActionType.MEDIA_VOLUME }
+
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("name", name).put("categoryId", categoryId).put("enabled", enabled)
         .put("trigger", trigger.name)
@@ -156,6 +267,11 @@ class Routine(
         .put("oncePerDay", oncePerDay)
         .put("actions", JSONArray().apply { actions.forEach { put(it.toJson()) } })
         .put("lastRunDate", lastRunDate)
+        .put("placeName", placeName).put("radius", radius).put("activity", activity)
+        .put("battery", battery).put("appPkg", appPkg).put("appLabel", appLabel).put("keyword", keyword)
+        .put("intervalMin", intervalMin).put("sunOffset", sunOffset).put("tagId", tagId)
+        .put("restoreOnEnd", restoreOnEnd)
+        .apply { if (hasLocation) put("lat", lat).put("lng", lng) }
 
     fun copy(): Routine = fromJson(toJson())
 
@@ -167,12 +283,29 @@ class Routine(
             trigger.isWifi ->
                 (if (ssids.isEmpty()) "(와이파이 선택 안 함)" else ssids.joinToString(", ")) +
                     if (trigger == TriggerType.WIFI_CONNECT) " 연결" else " 연결 해제"
+            trigger.isPlace -> placeName.ifBlank { "(장소)" } + if (trigger == TriggerType.PLACE_ENTER) " 도착" else " 떠남"
+            trigger.isActivity -> (ACTIVITIES[activity]?.substringAfter(" ") ?: activity) +
+                if (trigger == TriggerType.ACTIVITY_START) " 시작" else " 끝남"
             trigger == TriggerType.TIME -> "매일 ${fmt(atMinute)}"
+            trigger == TriggerType.INTERVAL -> intervalLabel(intervalMin) + "마다"
+            trigger.isSun -> trigger.label + when {
+                sunOffset < 0 -> " ${-sunOffset}분 전"
+                sunOffset > 0 -> " ${sunOffset}분 후"
+                else -> ""
+            }
+            trigger.isCalendar -> (if (keyword.isBlank()) "모든 일정" else "'$keyword' 일정") +
+                if (trigger == TriggerType.CALENDAR_START) " 시작" else " 끝남"
+            trigger == TriggerType.BATTERY_BELOW -> "배터리 $battery% 이하"
+            trigger == TriggerType.BATTERY_ABOVE -> "배터리 $battery% 이상"
+            trigger == TriggerType.APP_OPENED -> appLabel.ifBlank { "(앱)" } + " 열 때"
+            trigger == TriggerType.NOTIFICATION -> appLabel.ifBlank { "모든 앱" } + " 알림" +
+                if (keyword.isNotBlank()) " ('$keyword' 포함)" else ""
             else -> trigger.label
         }
         val parts = mutableListOf(what)
-        if (timeLimit && trigger != TriggerType.TIME) parts += "${fmt(startMinute)}~${fmt(endMinute)}"
-        if (days.size < 7) parts += daysLabel(days)
+        if (timeLimit && trigger.hasTimeWindow) parts += "${fmt(startMinute)}~${fmt(endMinute)}"
+        if (days.size < 7 && trigger.hasConditions) parts += daysLabel(days)
+        if (restoreOnEnd && trigger.opposite != null && restorable) parts += "끝나면 되돌림"
         return parts.joinToString(" · ")
     }
 
@@ -180,6 +313,7 @@ class Routine(
         private val dayNames = listOf("월", "화", "수", "목", "금", "토", "일")
         fun dayName(d: Int) = dayNames[d - 1]
         fun fmt(m: Int) = "%02d:%02d".format(m / 60, m % 60)
+        fun intervalLabel(min: Int) = if (min % 60 == 0) "${min / 60}시간" else "${min}분"
         fun daysLabel(days: Set<Int>) = when (days) {
             setOf(1, 2, 3, 4, 5) -> "평일"
             setOf(6, 7) -> "주말"
@@ -205,6 +339,17 @@ class Routine(
             oncePerDay = o.optBoolean("oncePerDay", false),
             actions = o.optJSONArray("actions").objects().map { Action.fromJson(it) }.toMutableList(),
             lastRunDate = o.optString("lastRunDate"),
+            placeName = o.optString("placeName"),
+            lat = o.optDouble("lat"), lng = o.optDouble("lng"),
+            radius = o.optInt("radius", 200),
+            activity = o.optString("activity", "IN_VEHICLE"),
+            battery = o.optInt("battery", 20),
+            appPkg = o.optString("appPkg"), appLabel = o.optString("appLabel"),
+            keyword = o.optString("keyword"),
+            intervalMin = o.optInt("intervalMin", 60),
+            sunOffset = o.optInt("sunOffset", 0),
+            tagId = o.optString("tagId"),
+            restoreOnEnd = o.optBoolean("restoreOnEnd", false),
         )
     }
 }

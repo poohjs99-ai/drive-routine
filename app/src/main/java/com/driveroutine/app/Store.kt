@@ -54,6 +54,7 @@ object Store {
     fun applyChanges(ctx: Context) {
         Scheduler.syncAll(ctx)
         MonitorService.sync(ctx)
+        Places.sync(ctx)
     }
 
     private fun nextId(ctx: Context): Int {

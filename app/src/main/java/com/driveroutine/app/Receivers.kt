@@ -32,9 +32,11 @@ class BluetoothReceiver : BroadcastReceiver() {
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getIntExtra("routineId", -1)
+        val type = intent.getStringExtra("type")?.let { runCatching { TriggerType.valueOf(it) }.getOrNull() }
         background(context) { app ->
-            Engine.fire(app, Event.Time(id))
-            Store.routine(app, id)?.let { if (it.enabled && it.trigger == TriggerType.TIME) Scheduler.schedule(app, it) }
+            val r = Store.routine(app, id)
+            if (r != null && type != null) Engine.fire(app, Event.Routine(id, type))
+            if (r != null && r.enabled) Scheduler.schedule(app, r)
         }
     }
 }
@@ -48,6 +50,9 @@ class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action !in actions) return
-        background(context) { Store.applyChanges(it) }
+        background(context) {
+            Store.applyChanges(it)
+            if (intent.action == Intent.ACTION_BOOT_COMPLETED) Engine.fire(it, Event.Simple(TriggerType.BOOT))
+        }
     }
 }

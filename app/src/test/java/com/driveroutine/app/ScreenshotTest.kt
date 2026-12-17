@@ -39,21 +39,52 @@ class ScreenshotTest {
             timeLimit = true, startMinute = 22 * 60, endMinute = 2 * 60,
             actions = mutableListOf(Action(ActionType.SOUND_MODE, ringerMode = 0), Action(ActionType.MEDIA_VOLUME, volume = 20),
                 Action(ActionType.NOTIFY, text = "내일 일정 확인하기"), Action(ActionType.LAUNCH_APP, appLabel = "캘린더", pkg = "x"))))
+        // A month of history: mostly runs, some skips, a few failures.
+        val list = Store.routines(ctx)
+        val names = listOf(0, 1, 3).associate { list[it].id to list[it].name }
+        val midnight = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        for (day in 0 until 30) for ((id, name) in names) {
+            val k = (day * 7 + id * 3) % 11
+            val hour = when (name) { "출근길 유튜브" -> 7; "회사 도착하면 진동" -> 9; else -> 23 }
+            if (day == 0 && hour > 12) continue
+            val status = when { k == 0 -> RunStatus.FAIL; k < 3 -> RunStatus.SKIP; else -> RunStatus.RUN }
+            History.add(ctx, Record(midnight - day * 86_400_000L + hour * 3_600_000L + (k * 4) * 60_000L, id, name, status,
+                when (status) { RunStatus.SKIP -> "시간대가 아님"; RunStatus.FAIL -> "오늘 올라온 영상 없음"; else -> "실행됨" }))
+        }
         Store.log(ctx, "「출근길 유튜브」 실행: 유튜브 재생: [슈카월드] 오늘의 경제 뉴스")
         Store.log(ctx, "「회사 도착하면 진동」 실행: 소리 모드 → 진동")
     }
 
-    private fun shoot(activity: Activity, name: String) {
-        val scroll = activity.window.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ScrollView
-        val content = scroll.getChildAt(0)
+    /** Draws the top bar and the whole scrolled page below it, or just the screen when [drawer] is open. */
+    private fun shoot(activity: Activity, name: String, drawer: Boolean = false) {
+        val frame = activity.window.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
         val w = activity.resources.displayMetrics.widthPixels
-        content.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-        content.layout(0, 0, w, content.measuredHeight)
-        val bmp = Bitmap.createBitmap(w, content.measuredHeight, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        scroll.background?.apply { setBounds(0, 0, w, content.measuredHeight); draw(c) }
-        content.draw(c)
+        val bmp: Bitmap
+        if (drawer) {
+            val h = activity.resources.displayMetrics.heightPixels
+            frame.getChildAt(1).apply { visibility = View.VISIBLE; alpha = 1f }
+            frame.getChildAt(2).apply { visibility = View.VISIBLE; translationX = 0f }
+            frame.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+            frame.layout(0, 0, w, h)
+            bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            frame.draw(Canvas(bmp))
+        } else {
+            val column = frame.getChildAt(0) as ViewGroup
+            val bar = column.getChildAt(0)
+            val content = (column.getChildAt(1) as ScrollView).getChildAt(0)
+            val exact = View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY)
+            val free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            bar.measure(exact, free); bar.layout(0, 0, w, bar.measuredHeight)
+            content.measure(exact, free); content.layout(0, 0, w, content.measuredHeight)
+            val h = bar.measuredHeight + content.measuredHeight
+            bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            frame.background?.apply { setBounds(0, 0, w, h); draw(c) }
+            bar.draw(c)
+            c.translate(0f, bar.measuredHeight.toFloat())
+            content.draw(c)
+        }
         File("build/screens").mkdirs()
         File("build/screens/$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -77,5 +108,53 @@ class ScreenshotTest {
         seed()
         val i = Intent(RuntimeEnvironment.getApplication(), EditActivity::class.java).putExtra("id", 2)
         shoot(Robolectric.buildActivity(EditActivity::class.java, i).setup().get(), "2-edit")
+    }
+
+    @Test fun menu() {
+        seed()
+        shoot(Robolectric.buildActivity(MainActivity::class.java).setup().get(), "5-menu", drawer = true)
+    }
+
+    @Test fun calendar() {
+        seed()
+        shoot(Robolectric.buildActivity(CalendarActivity::class.java).setup().get(), "6-calendar")
+    }
+
+    @Test fun stats() {
+        seed()
+        shoot(Robolectric.buildActivity(StatsActivity::class.java).setup().get(), "7-stats")
+    }
+
+    @Test @Config(qualifiers = "+night") fun statsNight() {
+        seed()
+        shoot(Robolectric.buildActivity(StatsActivity::class.java).setup().get(), "8-stats-dark")
+    }
+
+    @Test fun settings() {
+        seed()
+        shoot(Robolectric.buildActivity(SettingsActivity::class.java).setup().get(), "9-settings")
+    }
+
+    @Test fun editPlace() {
+        seed()
+        val ctx = RuntimeEnvironment.getApplication()
+        Store.save(ctx, Routine(0, "헬스장 도착하면 음악", categoryId = 3, trigger = TriggerType.PLACE_ENTER,
+            placeName = "헬스장", lat = 37.5665, lng = 126.978, radius = 200, restoreOnEnd = true,
+            actions = mutableListOf(Action(ActionType.MEDIA_VOLUME, volume = 80))))
+        val id = Store.routines(ctx).maxOf { it.id }
+        val i = Intent(ctx, EditActivity::class.java).putExtra("id", id)
+        shoot(Robolectric.buildActivity(EditActivity::class.java, i).setup().get(), "10-edit-place")
+    }
+
+    /** Seoul, 2026-12-17: sunrise about 07:43, sunset about 17:15 (KASI almanac). */
+    @Test fun sunTimes() {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Seoul"))
+        val d = java.time.LocalDate.of(2026, 12, 17)
+        val rise = Sun.time(d, 37.5665, 126.978, true)!!
+        val set = Sun.time(d, 37.5665, 126.978, false)!!
+        val riseMin = rise.hour * 60 + rise.minute
+        val setMin = set.hour * 60 + set.minute
+        org.junit.Assert.assertTrue("sunrise $rise", kotlin.math.abs(riseMin - (7 * 60 + 43)) <= 3)
+        org.junit.Assert.assertTrue("sunset $set", kotlin.math.abs(setMin - (17 * 60 + 15)) <= 3)
     }
 }

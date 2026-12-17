@@ -14,6 +14,7 @@ import android.widget.TextView
 /** Add, rename, recolor, reorder and delete the categories routines are grouped by. */
 @SuppressLint("SetTextI18n")
 class CategoryActivity : BaseActivity() {
+    override val nav = Nav.CATEGORIES
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

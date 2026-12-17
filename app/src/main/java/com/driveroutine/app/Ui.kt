@@ -2,6 +2,7 @@ package com.driveroutine.app
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
@@ -17,6 +18,7 @@ import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -43,28 +45,167 @@ abstract class BaseActivity : Activity() {
     protected val subText get() = if (night) Color.parseColor("#A0A0A0") else Color.parseColor("#6B6B6B")
     protected val chipColor get() = if (night) Color.parseColor("#26272B") else Color.parseColor("#F1F1EC")
 
+    /** The screens in the ☰ menu. */
+    enum class Nav(val label: String, val emoji: String, val cls: Class<out Activity>) {
+        HOME("루틴", "⚡", MainActivity::class.java),
+        CALENDAR("캘린더", "📅", CalendarActivity::class.java),
+        STATS("통계", "📊", StatsActivity::class.java),
+        CATEGORIES("카테고리 편집", "🗂️", CategoryActivity::class.java),
+        LOG("실행 기록", "📝", LogActivity::class.java),
+        SETTINGS("설정·권한", "⚙️", SettingsActivity::class.java),
+    }
+
+    /** The menu entry of this screen, or null for a sub-screen with a back arrow. */
+    protected open val nav: Nav? = null
+
+    private lateinit var barTitle: TextView
+    private lateinit var barActions: LinearLayout
+    private lateinit var scrim: View
+    private lateinit var drawer: LinearLayout
+    private var drawerOpen = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(20), dp(16), dp(40))
+            setPadding(dp(16), dp(4), dp(16), dp(40))
         }
-        setContentView(ScrollView(this).apply {
+        val bar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(6), dp(12), dp(6))
+            addView(TextView(context).apply {
+                text = if (nav != null) "☰" else "←"
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setOnClickListener { if (nav != null) openDrawer() else finish() }
+            }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            barTitle = TextView(context).apply {
+                textSize = 20f
+                setTypeface(typeface, Typeface.BOLD)
+                setPadding(dp(4), 0, 0, 0)
+                text = nav?.label ?: ""
+            }
+            addView(barTitle, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            barActions = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+            addView(barActions)
+        }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(bar)
+            addView(ScrollView(context).apply { addView(root) }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        }
+        scrim = View(this).apply {
+            setBackgroundColor(Color.parseColor("#80000000"))
+            visibility = View.GONE
+            alpha = 0f
+            setOnClickListener { closeDrawer() }
+        }
+        drawer = buildDrawer()
+        setContentView(FrameLayout(this).apply {
             setBackgroundColor(pageColor)
             fitsSystemWindows = true
-            addView(root)
+            addView(column)
+            addView(scrim)
+            addView(drawer, FrameLayout.LayoutParams(dp(290), MATCH_PARENT, Gravity.START))
         })
     }
 
-    protected fun heading(t: String, sub: String? = null) {
-        root.addView(TextView(this).apply {
-            text = t; textSize = 26f
+    /** Puts a small button on the right of the top bar. */
+    protected fun topAction(text: String, onClick: () -> Unit) {
+        barActions.addView(TextView(this).apply {
+            this.text = text
+            textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
-            setPadding(dp(4), 0, 0, dp(4))
+            setPadding(dp(12), dp(10), dp(4), dp(10))
+            setOnClickListener { onClick() }
         })
-        if (sub != null) root.addView(TextView(this).apply {
-            text = sub; setTextColor(subText)
-            setPadding(dp(4), 0, 0, dp(16))
+    }
+
+    private fun buildDrawer() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setBackgroundColor(cardColor)
+        setPadding(dp(14), dp(24), dp(14), dp(24))
+        elevation = dp(8).toFloat()
+        visibility = View.GONE
+        isClickable = true
+        addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), 0, 0, dp(20))
+            addView(android.widget.ImageView(context).apply { setImageResource(R.mipmap.ic_launcher) },
+                LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(12) })
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(label("나만의 루틴", 18f, bold = true))
+                addView(hint("버전 ${BuildConfig.VERSION_NAME}"))
+            })
+        })
+        Nav.values().forEach { n ->
+            val current = n == nav
+            addView(TextView(context).apply {
+                text = "${n.emoji}   ${n.label}"
+                textSize = 16f
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                if (current) {
+                    setTypeface(typeface, Typeface.BOLD)
+                    background = rounded(tint(accent, if (night) 0x33 else 0x14), 14)
+                }
+                setOnClickListener { go(n) }
+            }, block(bottom = 4))
+        }
+    }
+
+    private fun go(n: Nav) {
+        closeDrawer()
+        if (n == nav) return
+        val i = Intent(this, n.cls)
+        if (n == Nav.HOME) i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        startActivity(i)
+        @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+        if (nav != Nav.HOME) finish()
+    }
+
+    private fun openDrawer() {
+        drawerOpen = true
+        scrim.visibility = View.VISIBLE
+        drawer.visibility = View.VISIBLE
+        drawer.translationX = -dp(290).toFloat()
+        drawer.animate().translationX(0f).setDuration(200).start()
+        scrim.animate().alpha(1f).setDuration(200).start()
+    }
+
+    private fun closeDrawer() {
+        if (!drawerOpen) return
+        drawerOpen = false
+        drawer.animate().translationX(-dp(290).toFloat()).setDuration(180)
+            .withEndAction { drawer.visibility = View.GONE }.start()
+        scrim.animate().alpha(0f).setDuration(180).withEndAction { scrim.visibility = View.GONE }.start()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (drawerOpen) closeDrawer() else @Suppress("DEPRECATION") super.onBackPressed()
+    }
+
+    /** Sets the top-bar title and, if given, a line of explanation at the top of the page. */
+    protected fun heading(t: String, sub: String? = null) {
+        barTitle.text = t
+        if (sub != null) root.addView(hint(sub).apply { setPadding(dp(4), 0, 0, dp(14)) })
+    }
+
+    /** A labelled number, e.g. "실행 · 12". [color] marks its meaning next to the label. */
+    protected fun statTile(label: String, value: String, color: Int? = null) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(14), dp(12), dp(10), dp(12))
+        background = rounded(cardColor, 16)
+        addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            if (color != null) addView(View(context).apply { background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL; setColor(color) } }, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(6) })
+            addView(TextView(context).apply { text = label; textSize = 13f; setTextColor(subText) })
+        })
+        addView(TextView(context).apply {
+            text = value; textSize = 24f
+            setTypeface(typeface, Typeface.BOLD)
         })
     }
 

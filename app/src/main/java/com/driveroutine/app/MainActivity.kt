@@ -15,7 +15,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.HorizontalScrollView
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
@@ -23,6 +22,8 @@ import kotlin.concurrent.thread
 
 @SuppressLint("SetTextI18n", "UseSwitchCompatOrMaterialCode")
 class MainActivity : BaseActivity() {
+
+    override val nav = Nav.HOME
 
     private var release: Updater.Release? = null
     private var lastCheck = 0L
@@ -41,7 +42,6 @@ class MainActivity : BaseActivity() {
 
     /** Category shown, or null for all of them. */
     private var filter: Int? = null
-    private var showAllLogs = false
     private var showPermissions = false
 
     private fun render() {
@@ -72,8 +72,6 @@ class MainActivity : BaseActivity() {
         }
 
         root.addView(button("+  새 루틴 만들기", filled = true) { open(-1) }, block(top = 8, bottom = 20))
-        logCard()
-        root.addView(hint("버전 ${BuildConfig.VERSION_NAME}").apply { gravity = Gravity.CENTER })
     }
 
     /** Routines whose category was deleted count as "미분류". */
@@ -81,19 +79,28 @@ class MainActivity : BaseActivity() {
         if (categories.any { it.id == r.categoryId }) r.categoryId else Category.NONE
 
     private fun header(routines: List<Routine>) {
+        val on = routines.count { it.enabled }
+        root.addView(hint(if (routines.isEmpty()) "조건이 맞으면 휴대폰이 알아서 움직여요"
+            else "켜진 루틴 ${on}개 · 전체 ${routines.size}개").apply { setPadding(dp(4), 0, 0, dp(12)) })
+        if (routines.isEmpty()) return
+
+        // Today at a glance; tap for the statistics screen.
+        val today = java.time.LocalDate.now()
+        val zone = java.time.ZoneId.systemDefault()
+        val records = History.all(this).filter {
+            java.time.Instant.ofEpochMilli(it.time).atZone(zone).toLocalDate() == today
+        }
         root.addView(LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), 0, 0, dp(18))
-            addView(ImageView(context).apply {
-                setImageResource(R.mipmap.ic_launcher)
-            }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(12) })
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(label("나만의 루틴", 26f, bold = true))
-                val on = routines.count { it.enabled }
-                addView(hint(if (routines.isEmpty()) "조건이 맞으면 휴대폰이 알아서 움직여요" else "켜진 루틴 ${on}개 · 전체 ${routines.size}개"))
-            })
-        })
+            listOf(
+                Triple("오늘 실행", RunStatus.RUN, Charts.GOOD),
+                Triple("건너뜀", RunStatus.SKIP, Charts.WARNING),
+                Triple("실패", RunStatus.FAIL, Charts.CRITICAL),
+            ).forEachIndexed { i, (name, status, color) ->
+                addView(statTile(name, "${records.count { it.status == status }}", color),
+                    LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i < 2) marginEnd = dp(8) })
+            }
+            setOnClickListener { startActivity(Intent(this@MainActivity, StatsActivity::class.java)) }
+        }, block(bottom = 14))
     }
 
     private fun filterChips(routines: List<Routine>, categories: List<Category>) {
@@ -184,55 +191,7 @@ class MainActivity : BaseActivity() {
     private fun granted(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
     private fun permissionsCard(routines: List<Routine>) {
-        val active = routines.filter { it.enabled }
-        val actions = active.flatMap { it.actions }
-        val items = mutableListOf<Triple<String, String, () -> Unit>>()
-
-        if (Build.VERSION.SDK_INT >= 31 && active.any { it.trigger.isBluetooth } &&
-            !granted(Manifest.permission.BLUETOOTH_CONNECT)
-        ) items += Triple("근처 기기(블루투스)", "블루투스 연결을 알아채려면 필요해요") {
-            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 1)
-        }
-        if (actions.any { it.type.opensScreen } && !Settings.canDrawOverlays(this)) {
-            items += Triple("다른 앱 위에 표시", "화면을 안 만져도 앱·영상을 바로 열려면 필요해요") {
-                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-            }
-        }
-        if (active.any { it.trigger.isWifi }) {
-            if (!granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
-                items += Triple("위치", "와이파이 이름을 알려면 Android가 위치 권한을 요구해요") {
-                    requestPermissions(
-                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 2
-                    )
-                }
-            } else if (Build.VERSION.SDK_INT >= 29 && !granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)) {
-                items += Triple("위치: 항상 허용", "앱을 닫아도 와이파이를 알아채려면 '항상 허용'을 골라 주세요") {
-                    requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 3)
-                }
-            }
-        }
-        if (actions.any { it.type == ActionType.SOUND_MODE } &&
-            !getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
-        ) items += Triple("방해 금지 권한", "무음·진동 모드로 바꾸려면 필요해요") {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-        }
-        if (Build.VERSION.SDK_INT >= 31 && active.any { it.trigger == TriggerType.TIME } && !Scheduler.canExact(this)) {
-            items += Triple("알람 및 리마인더", "정확한 시각에 실행하려면 필요해요") {
-                startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
-            }
-        }
-        if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
-            items += Triple("알림", "루틴 결과와 알림 동작에 필요해요") {
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4)
-            }
-        }
-        if (!getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) {
-            items += Triple("배터리 최적화 제외", "절전 때문에 루틴이 멈추지 않게 해줘요") {
-                @SuppressLint("BatteryLife")
-                val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
-                startActivity(i)
-            }
-        }
+        val items = Perms.list(this, routines).filter { !it.granted }
         if (items.isEmpty()) return
 
         card {
@@ -246,16 +205,16 @@ class MainActivity : BaseActivity() {
                 }, weight1())
                 addView(button(if (showPermissions) "접기" else "설정하기") { showPermissions = !showPermissions; render() })
             })
-            if (showPermissions) items.forEach { (name, why, action) ->
+            if (showPermissions) items.forEach { p ->
                 addView(LinearLayout(context).apply {
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(0, dp(12), 0, 0)
                     addView(LinearLayout(context).apply {
                         orientation = LinearLayout.VERTICAL
-                        addView(label(name, 14f, bold = true))
-                        addView(hint(why))
+                        addView(label(p.name, 14f, bold = true))
+                        addView(hint(p.why))
                     }, weight1())
-                    addView(button("허용") { action() })
+                    addView(button("허용") { p.request() })
                 })
             }
         }
@@ -293,24 +252,4 @@ class MainActivity : BaseActivity() {
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.apkUrl)))
     }
 
-    // ------------------------------------------------------------------ log
-
-    private fun logCard() = card {
-        addView(LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(title("실행 기록"), weight1())
-            addView(button("지우기") { Store.clearLogs(this@MainActivity); render() })
-        })
-        val logs = Store.logs(this@MainActivity)
-        val shown = if (showAllLogs) logs else logs.take(5)
-        addView(hint(if (logs.isEmpty()) "아직 기록이 없어요." else shown.joinToString("\n")).apply {
-            setLineSpacing(0f, 1.3f)
-        })
-        if (logs.size > 5) addView(TextView(context).apply {
-            text = if (showAllLogs) "접기" else "전체 보기 (${logs.size})"
-            setTextColor(accent)
-            setPadding(0, dp(8), 0, 0)
-            setOnClickListener { showAllLogs = !showAllLogs; render() }
-        })
-    }
 }
