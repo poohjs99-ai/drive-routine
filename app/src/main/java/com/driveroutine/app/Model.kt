@@ -169,6 +169,10 @@ class Action(
     var text: String = "",
     /** For MUSIC: one of Music.Mode. */
     var musicMode: String = "RESUME",
+    /** For YOUTUBE_TODAY: "YOUTUBE" or "YT_MUSIC" (sound only, keeps playing in the background with Premium). */
+    var player: String = "YOUTUBE",
+    /** For actions that open a screen, when the phone is locked: "AUDIO" keeps it locked, "UNLOCK" asks to unlock. */
+    var lockMode: String = "AUDIO",
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("type", type.name)
@@ -183,6 +187,7 @@ class Action(
         .put("volume", volume)
         .put("text", text)
         .put("musicMode", musicMode)
+        .put("player", player).put("lockMode", lockMode)
 
     val music get() = try { Music.Mode.valueOf(musicMode) } catch (e: Exception) { Music.Mode.RESUME }
     val musicPkg get() = pkg.ifBlank { Music.YT_MUSIC }
@@ -233,6 +238,8 @@ class Action(
             volume = o.optInt("volume", 50),
             text = o.optString("text"),
             musicMode = o.optString("musicMode", "RESUME"),
+            player = o.optString("player", "YOUTUBE"),
+            lockMode = o.optString("lockMode", "AUDIO"),
         )
     }
 }
@@ -274,7 +281,7 @@ class Routine(
     var restoreOnEnd: Boolean = false,
 ) {
     val hasLocation get() = !lat.isNaN() && !lng.isNaN()
-    val restorable get() = actions.any { it.type == ActionType.SOUND_MODE || it.type == ActionType.MEDIA_VOLUME || it.type == ActionType.MUSIC }
+    val restorable get() = actions.any { it.type == ActionType.SOUND_MODE || it.type == ActionType.MEDIA_VOLUME || it.type == ActionType.MUSIC || it.type == ActionType.YOUTUBE_TODAY }
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("name", name).put("categoryId", categoryId).put("enabled", enabled)

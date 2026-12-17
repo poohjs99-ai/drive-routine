@@ -562,14 +562,14 @@ class EditActivity : BaseActivity() {
         card {
             addView(title("4. 끝났을 때"))
             if (!r.restorable) {
-                addView(hint("소리 모드·미디어 볼륨·음악 재생 동작이 있으면, $end 원래대로 되돌릴 수 있어요."))
+                addView(hint("소리 모드·미디어 볼륨·음악·유튜브 재생 동작이 있으면, $end 원래대로 되돌릴 수 있어요."))
                 return@card
             }
             addView(chipRow(listOf(false, true), r.restoreOnEnd, { if (it) "원래대로 되돌리기" else "그대로 두기" }) {
                 r.restoreOnEnd = it
             })
             addView(hint(if (r.restoreOnEnd)
-                "$end 음악은 멈추고, 소리 모드와 미디어 볼륨은 루틴 실행 전으로 되돌려요. 앱 실행·링크 같은 동작은 되돌리지 않아요."
+                "$end 음악·영상은 멈추고, 소리 모드와 미디어 볼륨은 루틴 실행 전으로 되돌려요. 앱 실행·링크 같은 동작은 되돌리지 않아요."
             else "$end 바뀐 소리 설정을 그대로 둬요."))
         }
     }
@@ -622,7 +622,11 @@ class EditActivity : BaseActivity() {
                     layoutParams = weight1()
                 }
                 addView(row(input, button("추가") { addChannel(a, typed) }))
-                addView(hint("유튜브 앱에서 채널 → 공유 → 링크 복사 후 붙여넣으면 돼요. 내 유튜브 앱(프리미엄 계정)으로 열려요."))
+                addView(hint("유튜브 앱에서 채널 → 공유 → 링크 복사 후 붙여넣으면 돼요. 내 계정(프리미엄)으로 열려요."))
+                addView(label("어디서 재생", 13f).apply { setTextColor(subText); setPadding(0, dp(10), 0, dp(4)) })
+                addView(chipRow(listOf("YOUTUBE", "YT_MUSIC"), a.player,
+                    { if (it == "YOUTUBE") "유튜브 (영상)" else "유튜브 뮤직 (소리만)" }) { a.player = it })
+                if (a.player == "YT_MUSIC") addView(hint("같은 영상을 유튜브 뮤직에서 틀어요. 잠금 상태·백그라운드 재생에 더 잘 맞아요."))
                 addView(switchRow("쇼츠(Shorts) 제외", a.excludeShorts) { a.excludeShorts = it })
                 addView(switchRow("오늘 영상이 없으면 가장 최근 영상", a.fallbackLatest) { a.fallbackLatest = it })
             }
@@ -659,6 +663,14 @@ class EditActivity : BaseActivity() {
             ActionType.NOTIFY -> addView(edit(a.text, "예: 우산 챙기세요") { a.text = it })
             ActionType.MUSIC -> musicBox(this, a)
             ActionType.MUSIC_PAUSE -> addView(hint("지금 재생 중인 음악을 멈춰요."))
+        }
+        if (a.type.opensScreen) {
+            addView(label("휴대폰이 잠겨 있을 때", 13f).apply { setTextColor(subText); setPadding(0, dp(12), 0, dp(4)) })
+            addView(chipRow(listOf("AUDIO", "UNLOCK"), a.lockMode,
+                { if (it == "AUDIO") "🔒 잠금 그대로 재생" else "🔓 잠금 해제 요청" }) { a.lockMode = it })
+            addView(hint(if (a.lockMode == "AUDIO")
+                "화면은 잠긴 채로 앱을 뒤에서 열고 재생을 눌러요. 블루투스로 소리만 들을 때 좋아요 (백그라운드 재생: 유튜브 프리미엄)."
+            else "화면을 켜고 잠금 해제를 요청한 뒤 앱을 열어요."))
         }
     }
 

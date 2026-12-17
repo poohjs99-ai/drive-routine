@@ -27,15 +27,19 @@ object Actions {
             val v = findVideo(a)
             if (v == null) Result(false, "오늘 올라온 영상 없음")
             else {
-                val how = openScreen(ctx, youtubeIntent(v.id), fromForeground, "▶ ${v.channel}", v.title)
-                Result(true, "유튜브 재생: [${v.channel}] ${v.title} ($how)")
+                val music = a.player == "YT_MUSIC" && Music.installed(ctx, Music.YT_MUSIC)
+                val intent = if (music) Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/watch?v=${v.id}"))
+                    .setPackage(Music.YT_MUSIC) else youtubeIntent(v.id)
+                val how = openScreen(ctx, intent, fromForeground, "▶ ${v.channel}", v.title, a.lockMode,
+                    playPkg = if (music) Music.YT_MUSIC else "com.google.android.youtube")
+                Result(true, (if (music) "유튜브 뮤직" else "유튜브") + " 재생: [${v.channel}] ${v.title} ($how)")
             }
         }
         ActionType.LAUNCH_APP -> {
             val intent = ctx.packageManager.getLaunchIntentForPackage(a.pkg)
             if (intent == null) Result(false, "앱을 찾을 수 없음: ${a.appLabel}")
             else {
-                val how = openScreen(ctx, intent, fromForeground, a.appLabel, "눌러서 열기")
+                val how = openScreen(ctx, intent, fromForeground, a.appLabel, "눌러서 열기", a.lockMode)
                 Result(true, "${a.appLabel} 실행 ($how)")
             }
         }
@@ -43,7 +47,7 @@ object Actions {
             if (a.url.isBlank()) Result(false, "링크가 비어 있음")
             else {
                 val url = if (a.url.contains("://")) a.url.trim() else "https://" + a.url.trim()
-                val how = openScreen(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(url)), fromForeground, "링크 열기", url)
+                val how = openScreen(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(url)), fromForeground, "링크 열기", url, a.lockMode)
                 Result(true, "링크 열기 ($how)")
             }
         }
@@ -67,7 +71,7 @@ object Actions {
             Result(true, "알림: ${a.text}")
         }
         ActionType.MUSIC -> {
-            val open = { i: Intent -> openScreen(ctx, i, fromForeground, "🎵 ${a.musicApp}", "눌러서 음악 재생"); Unit }
+            val open = { i: Intent -> openScreen(ctx, i, fromForeground, "🎵 ${a.musicApp}", "눌러서 음악 재생", a.lockMode); Unit }
             val msg = when (a.music) {
                 Music.Mode.RESUME -> Music.resume(ctx, a.musicPkg, open)
                 Music.Mode.PLAYLIST ->
@@ -90,7 +94,7 @@ object Actions {
         return org.json.JSONObject()
             .put("ringer", audio.ringerMode)
             .put("volume", audio.getStreamVolume(AudioManager.STREAM_MUSIC))
-            .put("pauseMusic", r.actions.any { it.type == ActionType.MUSIC })
+            .put("pauseMusic", r.actions.any { it.type == ActionType.MUSIC || it.type == ActionType.YOUTUBE_TODAY })
     }
 
     fun restore(ctx: Context, snap: org.json.JSONObject): String {
@@ -159,13 +163,22 @@ object Actions {
      * and asks to be unlocked first (OpenActivity), with the notification as
      * a backup if the unlock is skipped.
      */
-    private fun openScreen(ctx: Context, intent: Intent, fromForeground: Boolean, title: String, text: String): String {
+    private fun openScreen(
+        ctx: Context, intent: Intent, fromForeground: Boolean, title: String, text: String,
+        lockMode: String = "UNLOCK", playPkg: String? = null,
+    ): String {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        fun start(i: Intent) = try { ctx.startActivity(i) } catch (e: ActivityNotFoundException) {
+            if (i.`package` == null) throw e
+            ctx.startActivity(Intent(i).setPackage(null))
+        }
+        fun played(): String = when (playPkg?.let { Music.nudge(ctx, it) }) {
+            null -> if (playPkg == null) "" else " · 재생 신호 보냄"
+            true -> " · 재생 확인"
+            false -> " · 재생이 시작되지 않음"
+        }
         if (fromForeground) {
-            try { ctx.startActivity(intent) } catch (e: ActivityNotFoundException) {
-                if (intent.`package` == null) throw e
-                ctx.startActivity(Intent(intent).setPackage(null))
-            }
+            start(intent)
             return "화면에 열림"
         }
         if (!Settings.canDrawOverlays(ctx)) {
@@ -173,11 +186,20 @@ object Actions {
             return "알림으로 보냄 · '다른 앱 위에 표시'를 허용하면 바로 열려요"
         }
         val locked = ctx.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
-        if (locked) notify(ctx, title, text, intent, PENDING_ID)
-        ctx.startActivity(Intent(ctx, OpenActivity::class.java)
-            .putExtra(OpenActivity.EXTRA_TARGET, intent)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
-        return if (locked) "잠금 화면이라 잠금 해제를 요청함" else "화면에 열림"
+        if (locked && lockMode == "AUDIO") {
+            // Opened behind the lock screen; with background play (e.g. Premium) the sound goes on.
+            start(intent)
+            return "잠금 상태로 뒤에서 열림" + played()
+        }
+        if (locked) {
+            notify(ctx, title, text, intent, PENDING_ID)
+            ctx.startActivity(Intent(ctx, OpenActivity::class.java)
+                .putExtra(OpenActivity.EXTRA_TARGET, intent)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+            return "잠금 화면이라 잠금 해제를 요청함"
+        }
+        start(intent)
+        return "화면에 열림" + played()
     }
 
     /** Removes the backup notification once the screen has opened. */

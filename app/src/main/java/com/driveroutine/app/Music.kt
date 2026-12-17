@@ -150,6 +150,18 @@ object Music {
         return "'$query' 검색해서 재생"
     }
 
+    /**
+     * After an app was opened behind the lock screen: if it isn't playing
+     * yet, press play for it. Returns true when playback was confirmed.
+     */
+    fun nudge(ctx: Context, pkg: String): Boolean? {
+        if (waitPlaying(ctx, pkg, 4000)) return true
+        session(ctx, pkg)?.transportControls?.play() ?: mediaButton(ctx, pkg, KeyEvent.KEYCODE_MEDIA_PLAY)
+        if (waitPlaying(ctx, pkg, 3000)) return true
+        // Without notification access we can't see the app's player state.
+        return if (sessions(ctx).isEmpty()) null else false
+    }
+
     /** Pauses whatever is playing. */
     fun pause(ctx: Context): String {
         val playing = sessions(ctx).filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
