@@ -40,7 +40,17 @@ jobs:
           export VERSION_CODE=$((VERSION_CODE + 10))
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           chmod +x gradlew
-          ./gradlew assembleGithubRelease bundlePlayRelease --no-daemon
+          set +e
+          ./gradlew assembleGithubRelease bundlePlayRelease --no-daemon 2>&1 | tee build.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" != 0 ]; then
+            # Surface the cause as annotations, which show without signing in.
+            grep -E "^e: |What went wrong|> |error:|Error:|FAILURE" build.log | head -20 | while IFS= read -r line; do
+              echo "::error::${line//%/%25}"
+            done
+            exit "$status"
+          fi
           cp app/build/outputs/apk/github/release/app-github-release.apk DriveRoutine.apk
           cp app/build/outputs/bundle/playRelease/app-play-release.aab DriveRoutine-play.aab
 
