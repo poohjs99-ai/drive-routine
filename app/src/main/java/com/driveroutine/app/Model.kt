@@ -257,6 +257,8 @@ class Routine(
     var lastRunDate: String = "",
     // Settings of the other triggers; each type uses its own.
     var placeName: String = "",
+    /** Street address shown for the place, filled in when it is picked. */
+    var placeAddress: String = "",
     var lat: Double = Double.NaN,
     var lng: Double = Double.NaN,
     var radius: Int = 200,
@@ -287,7 +289,7 @@ class Routine(
         .put("oncePerDay", oncePerDay)
         .put("actions", JSONArray().apply { actions.forEach { put(it.toJson()) } })
         .put("lastRunDate", lastRunDate)
-        .put("placeName", placeName).put("radius", radius).put("activity", activity)
+        .put("placeName", placeName).put("placeAddress", placeAddress).put("radius", radius).put("activity", activity)
         .put("battery", battery).put("appPkg", appPkg).put("appLabel", appLabel).put("keyword", keyword)
         .put("intervalMin", intervalMin).put("sunOffset", sunOffset).put("tagId", tagId)
         .put("restoreOnEnd", restoreOnEnd)
@@ -360,6 +362,7 @@ class Routine(
             actions = o.optJSONArray("actions").objects().map { Action.fromJson(it) }.toMutableList(),
             lastRunDate = o.optString("lastRunDate"),
             placeName = o.optString("placeName"),
+            placeAddress = o.optString("placeAddress"),
             lat = o.optDouble("lat"), lng = o.optDouble("lng"),
             radius = o.optInt("radius", 200),
             activity = o.optString("activity", "IN_VEHICLE"),

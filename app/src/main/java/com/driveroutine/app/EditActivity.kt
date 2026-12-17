@@ -96,26 +96,23 @@ class EditActivity : BaseActivity() {
             }
             r.trigger.isPlace -> {
                 addView(edit(r.placeName, "장소 이름 (예: 회사)") { r.placeName = it })
-                addView(hint(when {
-                    locating -> "📡 위치를 찾는 중… (최대 20초)"
-                    r.hasLocation -> "📍 %.5f, %.5f".format(r.lat, r.lng) + (lastAccuracy?.let { "  · 오차 약 ${it}m" } ?: "")
-                    else -> "아직 위치를 정하지 않았어요. 그 장소에 있을 때 아래 버튼을 누르세요."
-                }))
-                addView(row(
-                    button(if (r.hasLocation) "📍 지금 위치로 다시 정하기" else "📍 지금 있는 곳으로 정하기") { useCurrentLocation() }
-                        .apply { layoutParams = weight1() },
-                    *(if (r.hasLocation) arrayOf(button("지도") { showOnMap() }) else emptyArray())
-                ), block(top = 4))
+                addView(placeBox(), block(top = 8))
+                addView(LinearLayout(context).apply {
+                    addView(button("📍 현재 위치") { useCurrentLocation() }, weight1())
+                    addView(button("🔍 검색") { searchPlace() }, weight1().apply { marginStart = dp(6) })
+                    if (r.hasLocation) addView(button("🗺 지도") { showOnMap() }, weight1().apply { marginStart = dp(6) })
+                }, block(top = 8))
+                addView(label("반경", 14f).apply { setPadding(0, dp(14), 0, dp(6)) })
+                addView(chipRow(listOf(100, 200, 500, 1000), r.radius, { if (it < 1000) "${it}m" else "1km" }) { r.radius = it })
                 if (r.hasLocation && Build.VERSION.SDK_INT >= 29 &&
                     checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED)
-                    addView(button("⚠ 위치 '항상 허용' 켜기 (앱을 닫아도 동작)") { offerBackgroundLocation() }, block(top = 4))
-                var typed = ""
-                addView(row(
-                    edit("", "좌표 또는 구글 지도 링크 붙여넣기") { typed = it }.apply { layoutParams = weight1() },
-                    button("적용") { applyCoordinates(typed) }
-                ))
-                addView(label("반경", 14f).apply { setPadding(0, dp(10), 0, dp(6)) })
-                addView(chipRow(listOf(100, 200, 500, 1000), r.radius, { if (it < 1000) "${it}m" else "1km" }) { r.radius = it })
+                    addView(TextView(context).apply {
+                        text = "⚠ 앱을 닫아도 감지하려면 위치를 '항상 허용'으로  ›"
+                        textSize = 13f
+                        setTextColor(subText)
+                        setPadding(dp(4), dp(12), 0, dp(2))
+                        setOnClickListener { offerBackgroundLocation() }
+                    })
             }
             r.trigger.isActivity -> {
                 addView(label("어떤 활동", 14f).apply { setPadding(0, dp(6), 0, dp(6)) })
@@ -249,6 +246,11 @@ class EditActivity : BaseActivity() {
                 return@current
             }
             r.lat = loc.latitude; r.lng = loc.longitude
+            r.placeAddress = ""
+            thread {
+                val address = Geo.address(applicationContext, loc.latitude, loc.longitude)
+                main.post { if (address != null && r.lat == loc.latitude) { r.placeAddress = address; render() } }
+            }
             if (r.trigger.isPlace && loc.hasAccuracy() && loc.accuracy > r.radius) r.radius = listOf(100, 200, 500, 1000)
                 .firstOrNull { it >= loc.accuracy } ?: 1000
             lastAccuracy = if (loc.hasAccuracy()) loc.accuracy.toInt() else null
@@ -283,12 +285,73 @@ class EditActivity : BaseActivity() {
         try { startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (e: Exception) { toast("지도 앱이 없어요") }
     }
 
-    /** Accepts "37.5,127.0" or a Google Maps link with @lat,lng or q=lat,lng. */
-    private fun applyCoordinates(text: String) {
-        val m = Regex("(-?\\d{1,2}\\.\\d+)\\s*,\\s*(-?\\d{1,3}\\.\\d+)").find(text)
-            ?: return toast("좌표를 찾지 못했어요. 예: 37.5665, 126.9780")
-        r.lat = m.groupValues[1].toDouble(); r.lng = m.groupValues[2].toDouble()
+    /** Where the place is: its address, or what is happening right now. */
+    private fun placeBox() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(chipColor, 14)
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        when {
+            locating -> {
+                addView(label("📡  현재 위치를 찾는 중…", 15f, bold = true))
+                addView(hint("최대 20초 걸려요. 실내라면 창가에서 더 빨라요."))
+            }
+            r.hasLocation -> {
+                addView(label("📍  " + r.placeAddress.ifBlank { "선택한 위치" }, 15f, bold = true))
+                val accuracy = lastAccuracy?.let { " · 오차 약 ${it}m" } ?: ""
+                addView(hint("반경 ${if (r.radius < 1000) "${r.radius}m" else "1km"} 안에 들어오면 감지$accuracy"))
+            }
+            else -> {
+                addView(label("아직 장소를 정하지 않았어요", 15f, bold = true))
+                addView(hint("그곳에 있다면 '현재 위치', 아니면 '검색'으로 주소나 지도 링크를 넣어 주세요."))
+            }
+        }
+    }
+
+    private fun setPlace(lat: Double, lng: Double, address: String?) {
+        r.lat = lat; r.lng = lng
+        r.placeAddress = address.orEmpty()
         render()
+    }
+
+    /** One box for an address, a place name, a map link (short links too) or coordinates. */
+    private fun searchPlace() {
+        val input = android.widget.EditText(this).apply {
+            hint = "주소, 장소 이름 또는 지도 링크"
+            isSingleLine = true
+            setPadding(dp(20), dp(16), dp(20), dp(16))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("장소 검색")
+            .setMessage("예: 천안시청 · 서울 중구 세종대로 110 · 구글/네이버/카카오 지도에서 '공유 → 링크 복사'한 주소")
+            .setView(input)
+            .setPositiveButton("찾기", null)
+            .setNegativeButton("취소", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val text = input.text.toString()
+                if (text.isBlank()) return@setOnClickListener
+                dialog.dismiss()
+                toast("찾는 중…")
+                thread {
+                    val spots = Geo.resolve(applicationContext, text)
+                    main.post {
+                        when (spots.size) {
+                            0 -> toast("찾지 못했어요. 주소를 더 자세히 쓰거나 지도 앱의 공유 링크를 붙여넣어 주세요")
+                            1 -> { setPlace(spots[0].lat, spots[0].lng, spots[0].label); lastAccuracy = null }
+                            else -> AlertDialog.Builder(this).setTitle("어느 곳인가요?")
+                                .setItems(spots.map { it.label }.toTypedArray()) { _, i ->
+                                    lastAccuracy = null
+                                    setPlace(spots[i].lat, spots[i].lng, spots[i].label)
+                                }.show()
+                        }
+                        if (spots.isNotEmpty() && r.placeName.isBlank()) toast("장소 이름도 적어 주세요 (예: 회사)")
+                    }
+                }
+            }
+        }
+        dialog.show()
+        input.requestFocus()
     }
 
     private fun addShortcut() {

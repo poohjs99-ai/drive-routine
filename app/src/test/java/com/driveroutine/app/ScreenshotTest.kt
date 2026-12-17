@@ -142,11 +142,22 @@ class ScreenshotTest {
         seed()
         val ctx = RuntimeEnvironment.getApplication()
         Store.save(ctx, Routine(0, "헬스장 도착하면 음악", categoryId = 3, trigger = TriggerType.PLACE_ENTER,
-            placeName = "헬스장", lat = 37.5665, lng = 126.978, radius = 200, restoreOnEnd = true,
+            placeName = "헬스장", placeAddress = "충청남도 천안시 동남구 신부동 123", lat = 37.5665, lng = 126.978, radius = 200, restoreOnEnd = true,
             actions = mutableListOf(Action(ActionType.MEDIA_VOLUME, volume = 80))))
         val id = Store.routines(ctx).maxOf { it.id }
         val i = Intent(ctx, EditActivity::class.java).putExtra("id", id)
         shoot(Robolectric.buildActivity(EditActivity::class.java, i).setup().get(), "10-edit-place")
+    }
+
+    @Test @Config(qualifiers = "+night") fun editPlaceNight() {
+        seed()
+        val ctx = RuntimeEnvironment.getApplication()
+        Store.save(ctx, Routine(0, "회사 도착", categoryId = 2, trigger = TriggerType.PLACE_ENTER,
+            placeName = "회사", placeAddress = "충청남도 천안시 서북구 불당동 456", lat = 36.9, lng = 127.1, radius = 500,
+            actions = mutableListOf(Action(ActionType.SOUND_MODE, ringerMode = 1))))
+        val id = Store.routines(ctx).maxOf { it.id }
+        shoot(Robolectric.buildActivity(EditActivity::class.java, Intent(ctx, EditActivity::class.java).putExtra("id", id)).setup().get(),
+            "12-edit-place-dark")
     }
 
     @Test fun editMusic() {
@@ -172,6 +183,18 @@ class ScreenshotTest {
             Music.playlistUri("https://open.spotify.com/playlist/37i9dQZF1DX?si=ab12", "com.spotify.music").toString())
         org.junit.Assert.assertEquals("https://www.melon.com/mymusic/playlist/1",
             Music.playlistUri("https://www.melon.com/mymusic/playlist/1", "com.iloen.melon").toString())
+    }
+
+    @Test fun mapLinks() {
+        fun c(s: String) = Geo.coordsIn(s)
+        org.junit.Assert.assertEquals(37.5665 to 126.978,
+            c("https://www.google.com/maps/place/%EC%8B%9C%EC%B2%AD/@37.5665,126.978,17z/data=!3m1"))
+        org.junit.Assert.assertEquals(36.81 to 127.11,
+            c("https://www.google.com/maps/place/x/data=!4m6!3m5!1s0x0:0x0!8m2!3d36.81!4d127.11"))
+        org.junit.Assert.assertEquals(36.90698 to 127.17127, c("36.90698, 127.17127"))
+        org.junit.Assert.assertEquals(37.1 to 127.2, c("https://maps.google.com/?q=37.1,127.2"))
+        org.junit.Assert.assertEquals(37.1 to 127.2, c("https://maps.google.com/?q=37.1%2C127.2"))
+        org.junit.Assert.assertNull(c("https://maps.app.goo.gl/AbCdEf123"))
     }
 
     /** Seoul, 2026-12-17: sunrise about 07:43, sunset about 17:15 (KASI almanac). */
