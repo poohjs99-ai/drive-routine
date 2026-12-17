@@ -10,15 +10,28 @@ val updateRepo = System.getenv("UPDATE_REPO") ?: (project.findProperty("updateRe
 
 android {
     namespace = "com.driveroutine.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.driveroutine.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = buildNumber
         versionName = "1.$buildNumber"
-        buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
+    }
+
+    // github: sideloaded APK that checks GitHub releases for updates.
+    // play:   Play Store bundle; the store handles updates, so no update check.
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") {
+            dimension = "store"
+            buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
+        }
+        create("play") {
+            dimension = "store"
+            buildConfigField("String", "UPDATE_REPO", "\"\"")
+        }
     }
 
     buildFeatures { buildConfig = true }

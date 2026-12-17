@@ -15,10 +15,20 @@
 [Releases](../../releases/latest)에서 `DriveRoutine.apk`를 받아 설치해요.
 그다음부터는 앱을 열면 새 버전이 있을 때 **새 버전 내려받기** 버튼이 나타나요. 앱이 직접 설치하지 않고 브라우저로 내려받아 Android 설치 화면으로 넘겨줘요.
 
+Play 스토어 내부 테스트로 올리는 방법은 [docs/PLAY_STORE.md](docs/PLAY_STORE.md)에 있어요.
+개인정보처리방침: [docs/privacy.md](docs/privacy.md)
+
+## 빌드 종류
+
+| 종류 | 파일 | 업데이트 |
+|---|---|---|
+| `github` | `DriveRoutine.apk` | 앱이 GitHub 릴리스를 확인해 브라우저로 내려받기 |
+| `play` | `DriveRoutine-play.aab` | Play 스토어가 자동 업데이트 (앱 안 업데이트 확인 없음) |
+
 ## 자동 빌드
 
 `main` 브랜치에 푸시하면 GitHub Actions(`.github/workflows/release.yml`)가 APK를 빌드해
-`v<번호>` 릴리스로 올려요. 저장소 Secrets에 다음 두 값이 있어야 해요.
+`v<번호>` 릴리스로 APK와 AAB를 함께 올려요. 저장소 Secrets에 다음 두 값이 있어야 해요.
 
 | Secret | 내용 |
 |---|---|
@@ -32,13 +42,13 @@
 `ScreenshotTest`가 Robolectric으로 화면을 그려 `app/build/screens`에 PNG로 저장해요.
 
 ```bash
-./gradlew testReleaseUnitTest
+./gradlew testPlayReleaseUnitTest
 ```
 
 ## 로컬 빌드
 
 ```bash
-./gradlew assembleRelease -PkeystorePassword=<비밀번호>
+./gradlew assembleGithubRelease bundlePlayRelease -PkeystorePassword=<비밀번호>
 ```
 
 `keystore/driveroutine.jks`가 있어야 해요. Android SDK 경로는 `local.properties`의 `sdk.dir`로 지정해요.

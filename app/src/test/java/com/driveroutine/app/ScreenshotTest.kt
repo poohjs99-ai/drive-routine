@@ -56,14 +56,17 @@ class ScreenshotTest {
     }
 
     /** Draws the top bar and the whole scrolled page below it, or just the screen when [drawer] is open. */
-    private fun shoot(activity: Activity, name: String, drawer: Boolean = false) {
+    private fun shoot(activity: Activity, name: String, drawer: Boolean = false, screen: Boolean = drawer) {
         val frame = activity.window.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
         val w = activity.resources.displayMetrics.widthPixels
         val bmp: Bitmap
-        if (drawer) {
+        if (screen) {
+            ((frame.getChildAt(0) as ViewGroup).getChildAt(1) as ScrollView).isVerticalScrollBarEnabled = false
             val h = activity.resources.displayMetrics.heightPixels
-            frame.getChildAt(1).apply { visibility = View.VISIBLE; alpha = 1f }
-            frame.getChildAt(2).apply { visibility = View.VISIBLE; translationX = 0f }
+            if (drawer) {
+                frame.getChildAt(1).apply { visibility = View.VISIBLE; alpha = 1f }
+                frame.getChildAt(2).apply { visibility = View.VISIBLE; translationX = 0f }
+            }
             frame.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
             frame.layout(0, 0, w, h)
@@ -156,5 +159,20 @@ class ScreenshotTest {
         val setMin = set.hour * 60 + set.minute
         org.junit.Assert.assertTrue("sunrise $rise", kotlin.math.abs(riseMin - (7 * 60 + 43)) <= 3)
         org.junit.Assert.assertTrue("sunset $set", kotlin.math.abs(setMin - (17 * 60 + 15)) <= 3)
+    }
+
+    /** Play Store phone screenshots: 1080 x 2160, the screen as a person sees it. */
+    @Test @Config(qualifiers = "w360dp-h720dp-xxhdpi") fun storeShots() {
+        seed()
+        val ctx = RuntimeEnvironment.getApplication()
+        fun <T : Activity> shot(c: Class<T>, name: String, i: Intent? = null, drawer: Boolean = false) =
+            shoot((if (i == null) Robolectric.buildActivity(c) else Robolectric.buildActivity(c, i)).setup().get(),
+                "store/$name", drawer = drawer, screen = true)
+        File("build/screens/store").mkdirs()
+        shot(MainActivity::class.java, "1-routines")
+        shot(EditActivity::class.java, "2-edit", Intent(ctx, EditActivity::class.java).putExtra("id", Store.routines(ctx)[0].id))
+        shot(CalendarActivity::class.java, "3-calendar")
+        shot(StatsActivity::class.java, "4-stats")
+        shot(MainActivity::class.java, "5-menu", drawer = true)
     }
 }

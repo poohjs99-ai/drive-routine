@@ -40,13 +40,14 @@ jobs:
           export VERSION_CODE=$((VERSION_CODE + 10))
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk DriveRoutine.apk
+          ./gradlew assembleGithubRelease bundlePlayRelease --no-daemon
+          cp app/build/outputs/apk/github/release/app-github-release.apk DriveRoutine.apk
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab DriveRoutine-play.aab
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION_CODE" DriveRoutine.apk \
+          gh release create "v$VERSION_CODE" DriveRoutine.apk DriveRoutine-play.aab \
             --title "1.$VERSION_CODE" \
             --notes "$(git log -1 --pretty=%B)"

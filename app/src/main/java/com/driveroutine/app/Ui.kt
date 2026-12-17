@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -164,8 +165,21 @@ abstract class BaseActivity : Activity() {
         if (nav != Nav.HOME) finish()
     }
 
+    /** On Android 13+ the back gesture goes to this callback while the menu is open. */
+    private val backCallback: Any? by lazy {
+        if (Build.VERSION.SDK_INT >= 33) android.window.OnBackInvokedCallback { closeDrawer() } else null
+    }
+
+    private fun setBackCallback(on: Boolean) {
+        if (Build.VERSION.SDK_INT < 33) return
+        val cb = backCallback as android.window.OnBackInvokedCallback
+        if (on) onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
+        else onBackInvokedDispatcher.unregisterOnBackInvokedCallback(cb)
+    }
+
     private fun openDrawer() {
         drawerOpen = true
+        setBackCallback(true)
         scrim.visibility = View.VISIBLE
         drawer.visibility = View.VISIBLE
         drawer.translationX = -dp(290).toFloat()
@@ -176,6 +190,7 @@ abstract class BaseActivity : Activity() {
     private fun closeDrawer() {
         if (!drawerOpen) return
         drawerOpen = false
+        setBackCallback(false)
         drawer.animate().translationX(-dp(290).toFloat()).setDuration(180)
             .withEndAction { drawer.visibility = View.GONE }.start()
         scrim.animate().alpha(0f).setDuration(180).withEndAction { scrim.visibility = View.GONE }.start()

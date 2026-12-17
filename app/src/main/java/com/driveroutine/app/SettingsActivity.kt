@@ -52,7 +52,22 @@ class SettingsActivity : BaseActivity() {
         card {
             addView(title("업데이트"))
             addView(hint("지금 버전 ${BuildConfig.VERSION_NAME}"))
-            addView(button("새 버전 확인") { checkUpdate() }, block(top = 8))
+            if (Updater.configured) addView(button("새 버전 확인") { checkUpdate() }, block(top = 8))
+            else addView(hint("Play 스토어에서 자동으로 업데이트돼요."))
+        }
+
+        card {
+            addView(title("백업"))
+            addView(hint("루틴과 카테고리를 파일로 저장해 두면, 앱을 다시 깔거나 휴대폰을 바꿔도 그대로 되살릴 수 있어요."))
+            addView(button("백업 파일로 저장") {
+                val name = "나만의루틴-백업-" + java.time.LocalDate.now() + ".json"
+                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/json").putExtra(Intent.EXTRA_TITLE, name), SAVE)
+            }, block(top = 8))
+            addView(button("백업 파일에서 되살리기") {
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("*/*"), LOAD)
+            }, block(top = 6))
         }
 
         card {
@@ -66,6 +81,36 @@ class SettingsActivity : BaseActivity() {
             }, block(top = 8))
         }
     }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data ?: return
+        if (resultCode != RESULT_OK) return
+        when (requestCode) {
+            SAVE -> thread {
+                val ok = try {
+                    contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Store.exportJson(this).toByteArray()) }; true
+                } catch (e: Exception) { false }
+                main.post { toast(if (ok) "백업 파일을 저장했어요" else "저장하지 못했어요") }
+            }
+            LOAD -> {
+                val text = try { contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() } } catch (e: Exception) { "" }
+                AlertDialog.Builder(this)
+                    .setMessage("지금 있는 루틴과 카테고리를 백업 파일 내용으로 바꿀까요?")
+                    .setPositiveButton("되살리기") { _, _ ->
+                        thread {
+                            val msg = try { "루틴 ${Store.importJson(applicationContext, text)}개를 되살렸어요" }
+                                catch (e: Exception) { e.message ?: "백업 파일을 읽지 못했어요" }
+                            main.post { toast(msg); render() }
+                        }
+                    }
+                    .setNegativeButton("취소", null).show()
+            }
+        }
+    }
+
+    private companion object { const val SAVE = 31; const val LOAD = 32 }
 
     private fun checkUpdate() {
         toast("확인 중…")

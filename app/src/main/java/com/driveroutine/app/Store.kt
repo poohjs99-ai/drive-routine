@@ -64,6 +64,32 @@ object Store {
         return id
     }
 
+    // --------------------------------------------------------------- backup
+
+    /** Routines and categories as one JSON file the user can keep. */
+    fun exportJson(ctx: Context): String = synchronized(lock) {
+        org.json.JSONObject()
+            .put("app", "myroutine").put("format", 1)
+            .put("routines", JSONArray().apply { routines(ctx).forEach { put(it.toJson()) } })
+            .put("categories", JSONArray().apply { categories(ctx).forEach { put(it.toJson()) } })
+            .toString(2)
+    }
+
+    /** Replaces routines and categories with a backup; returns how many routines came back. */
+    fun importJson(ctx: Context, text: String): Int {
+        val o = org.json.JSONObject(text)
+        require(o.optString("app") == "myroutine") { "나만의 루틴 백업 파일이 아니에요" }
+        val list = o.getJSONArray("routines").objects().map { Routine.fromJson(it) }
+        val cats = o.optJSONArray("categories")?.objects()?.map { Category.fromJson(it) }
+        synchronized(lock) {
+            if (cats != null) saveCategories(ctx, cats)
+            saveAll(ctx, list)
+            sp(ctx).edit().putInt("nextId", (list.maxOfOrNull { it.id } ?: 0) + 1).commit()
+        }
+        applyChanges(ctx)
+        return list.size
+    }
+
     // ----------------------------------------------------------- categories
 
     fun categories(ctx: Context): List<Category> = synchronized(lock) {
