@@ -147,9 +147,11 @@ enum class ActionType(val label: String, val emoji: String) {
     OPEN_URL("링크 열기", "🔗"),
     SOUND_MODE("소리 모드 바꾸기", "🔔"),
     MEDIA_VOLUME("미디어 볼륨 맞추기", "🔊"),
-    NOTIFY("알림 띄우기", "💬");
+    NOTIFY("알림 띄우기", "💬"),
+    MUSIC("음악 재생", "🎵"),
+    MUSIC_PAUSE("음악 일시정지", "⏸️");
 
-    val opensScreen get() = this == YOUTUBE_TODAY || this == LAUNCH_APP || this == OPEN_URL
+    val opensScreen get() = this == YOUTUBE_TODAY || this == LAUNCH_APP || this == OPEN_URL || this == MUSIC
 }
 
 /** One action of a routine. Only the fields of its type are used. */
@@ -165,6 +167,8 @@ class Action(
     var ringerMode: Int = 2,
     var volume: Int = 50,
     var text: String = "",
+    /** For MUSIC: one of Music.Mode. */
+    var musicMode: String = "RESUME",
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("type", type.name)
@@ -178,6 +182,17 @@ class Action(
         .put("ringerMode", ringerMode)
         .put("volume", volume)
         .put("text", text)
+        .put("musicMode", musicMode)
+
+    val music get() = try { Music.Mode.valueOf(musicMode) } catch (e: Exception) { Music.Mode.RESUME }
+    val musicPkg get() = pkg.ifBlank { Music.YT_MUSIC }
+    val musicApp get() = if (pkg.isBlank()) Music.YT_MUSIC_LABEL else appLabel
+
+    private fun musicWhat() = when (music) {
+        Music.Mode.RESUME -> "최근 듣던 곡"
+        Music.Mode.PLAYLIST -> text.ifBlank { "플레이리스트" }
+        Music.Mode.SEARCH -> "'${text.ifBlank { "?" }}'"
+    }
 
     fun summary(): String = when (type) {
         ActionType.YOUTUBE_TODAY ->
@@ -187,6 +202,8 @@ class Action(
         ActionType.SOUND_MODE -> "소리 모드: " + ringerLabel(ringerMode)
         ActionType.MEDIA_VOLUME -> "미디어 볼륨 $volume%"
         ActionType.NOTIFY -> "알림: " + text.ifBlank { "(내용 없음)" }
+        ActionType.MUSIC -> "$musicApp: ${musicWhat()}"
+        ActionType.MUSIC_PAUSE -> "음악 일시정지"
     }
 
     /** A few words for the routine list. */
@@ -197,6 +214,8 @@ class Action(
         ActionType.SOUND_MODE -> ringerLabel(ringerMode)
         ActionType.MEDIA_VOLUME -> "볼륨 $volume%"
         ActionType.NOTIFY -> "알림"
+        ActionType.MUSIC -> musicWhat()
+        ActionType.MUSIC_PAUSE -> "일시정지"
     }
 
     companion object {
@@ -213,6 +232,7 @@ class Action(
             ringerMode = o.optInt("ringerMode", 2),
             volume = o.optInt("volume", 50),
             text = o.optString("text"),
+            musicMode = o.optString("musicMode", "RESUME"),
         )
     }
 }
@@ -252,7 +272,7 @@ class Routine(
     var restoreOnEnd: Boolean = false,
 ) {
     val hasLocation get() = !lat.isNaN() && !lng.isNaN()
-    val restorable get() = actions.any { it.type == ActionType.SOUND_MODE || it.type == ActionType.MEDIA_VOLUME }
+    val restorable get() = actions.any { it.type == ActionType.SOUND_MODE || it.type == ActionType.MEDIA_VOLUME || it.type == ActionType.MUSIC }
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("name", name).put("categoryId", categoryId).put("enabled", enabled)

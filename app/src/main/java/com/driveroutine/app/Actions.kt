@@ -66,21 +66,40 @@ object Actions {
             notify(ctx, "나만의 루틴", a.text.ifBlank { "루틴이 실행됐어요" }, null)
             Result(true, "알림: ${a.text}")
         }
+        ActionType.MUSIC -> {
+            val open = { i: Intent -> openScreen(ctx, i, fromForeground, "🎵 ${a.musicApp}", "눌러서 음악 재생") }
+            val msg = when (a.music) {
+                Music.Mode.RESUME -> Music.resume(ctx, a.musicPkg, open)
+                Music.Mode.PLAYLIST ->
+                    if (a.url.isBlank()) throw RuntimeException("플레이리스트 링크가 없어요")
+                    else Music.playlist(ctx, a.musicPkg, a.url, open)
+                Music.Mode.SEARCH ->
+                    if (a.text.isBlank()) throw RuntimeException("검색어가 없어요")
+                    else Music.search(ctx, a.musicPkg, a.text, open)
+            }
+            Result(true, "${a.musicApp} $msg")
+        }
+        ActionType.MUSIC_PAUSE -> Result(true, Music.pause(ctx))
     }
 
     // ------------------------------------------------------------- restore
 
     /** The sound settings a routine may change, saved so they can be put back. */
-    fun snapshot(ctx: Context): org.json.JSONObject {
+    fun snapshot(ctx: Context, r: Routine): org.json.JSONObject {
         val audio = ctx.getSystemService(AudioManager::class.java)
         return org.json.JSONObject()
             .put("ringer", audio.ringerMode)
             .put("volume", audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+            .put("pauseMusic", r.actions.any { it.type == ActionType.MUSIC })
     }
 
     fun restore(ctx: Context, snap: org.json.JSONObject): String {
         val audio = ctx.getSystemService(AudioManager::class.java)
         val parts = mutableListOf<String>()
+        if (snap.optBoolean("pauseMusic")) {
+            Music.pause(ctx)
+            parts += "음악 멈춤"
+        }
         if (snap.has("volume")) {
             audio.setStreamVolume(AudioManager.STREAM_MUSIC, snap.getInt("volume"), 0)
             val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)

@@ -375,14 +375,14 @@ class EditActivity : BaseActivity() {
         card {
             addView(title("4. 끝났을 때"))
             if (!r.restorable) {
-                addView(hint("소리 모드·미디어 볼륨 동작이 있으면, $end 원래대로 되돌릴 수 있어요."))
+                addView(hint("소리 모드·미디어 볼륨·음악 재생 동작이 있으면, $end 원래대로 되돌릴 수 있어요."))
                 return@card
             }
             addView(chipRow(listOf(false, true), r.restoreOnEnd, { if (it) "원래대로 되돌리기" else "그대로 두기" }) {
                 r.restoreOnEnd = it
             })
             addView(hint(if (r.restoreOnEnd)
-                "$end 루틴 실행 전의 소리 모드와 미디어 볼륨으로 되돌려요. 앱 실행·링크 같은 동작은 되돌리지 않아요."
+                "$end 음악은 멈추고, 소리 모드와 미디어 볼륨은 루틴 실행 전으로 되돌려요. 앱 실행·링크 같은 동작은 되돌리지 않아요."
             else "$end 바뀐 소리 설정을 그대로 둬요."))
         }
     }
@@ -406,6 +406,10 @@ class EditActivity : BaseActivity() {
                     r.actions += a
                     render()
                     if (a.type == ActionType.LAUNCH_APP) pickApp(a)
+                    if (a.type == ActionType.MUSIC) {
+                        a.musicMode = Music.Mode.PLAYLIST.name; a.url = "LM"; a.text = Music.PRESETS[0].second
+                        render()
+                    }
                 }
                 .show()
         }, block(top = 4))
@@ -465,6 +469,36 @@ class EditActivity : BaseActivity() {
                 })
             }
             ActionType.NOTIFY -> addView(edit(a.text, "예: 우산 챙기세요") { a.text = it })
+            ActionType.MUSIC -> musicBox(this, a)
+            ActionType.MUSIC_PAUSE -> addView(hint("지금 재생 중인 음악을 멈춰요."))
+        }
+    }
+
+    private fun musicBox(box: LinearLayout, a: Action) = with(box) {
+        addView(button("${a.musicApp}  ▾") {
+            AlertDialog.Builder(this@EditActivity).setTitle("음악 앱")
+                .setItems(arrayOf(Music.YT_MUSIC_LABEL, "다른 앱 고르기…")) { _, i ->
+                    if (i == 0) { a.pkg = ""; a.appLabel = ""; render() }
+                    else pickApp(allowAny = false) { pkg, label -> a.pkg = pkg; a.appLabel = label; render() }
+                }.show()
+        }, block(top = 6))
+        addView(chipRow(Music.Mode.values().toList(), a.music, { it.label }) { m ->
+            if (m != a.music) { a.musicMode = m.name; a.url = ""; a.text = "" }
+        })
+        when (a.music) {
+            Music.Mode.RESUME -> addView(hint("${a.musicApp}에서 마지막으로 듣던 곡을 이어서 틀어요."))
+            Music.Mode.PLAYLIST -> {
+                if (a.musicPkg == Music.YT_MUSIC) addView(chipRow<Pair<String, String>?>(Music.PRESETS, Music.PRESETS.firstOrNull { it.first == a.url },
+                    { it?.second ?: "" }) { p -> if (p != null) { a.url = p.first; a.text = p.second } })
+                addView(edit(if (Music.PRESETS.any { it.first == a.url }) "" else a.url, "또는 플레이리스트 공유 링크 붙여넣기") {
+                    a.url = it.trim(); a.text = if (it.isBlank()) "" else "내 플레이리스트"
+                }.apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI })
+                addView(hint("${a.musicApp}에서 플레이리스트 → 공유 → 링크 복사 후 붙여넣으면 돼요."))
+            }
+            Music.Mode.SEARCH -> {
+                addView(edit(a.text, "예: 출근길 신나는 노래, 아이유") { a.text = it })
+                addView(hint("검색 결과 중 가장 잘 맞는 곡이나 재생목록을 바로 틀어요."))
+            }
         }
     }
 

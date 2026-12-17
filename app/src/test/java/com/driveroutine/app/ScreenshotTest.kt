@@ -149,6 +149,27 @@ class ScreenshotTest {
         shoot(Robolectric.buildActivity(EditActivity::class.java, i).setup().get(), "10-edit-place")
     }
 
+    @Test fun editMusic() {
+        seed()
+        val ctx = RuntimeEnvironment.getApplication()
+        Store.save(ctx, Routine(0, "차 타면 음악", categoryId = 1, trigger = TriggerType.BT_CONNECT,
+            devices = mutableListOf(Device("AA:BB", "내 차")), restoreOnEnd = true,
+            actions = mutableListOf(Action(ActionType.MEDIA_VOLUME, volume = 60),
+                Action(ActionType.MUSIC, musicMode = "PLAYLIST", url = "LM", text = "좋아요 표시한 음악"))))
+        val id = Store.routines(ctx).maxOf { it.id }
+        val i = Intent(ctx, EditActivity::class.java).putExtra("id", id)
+        shoot(Robolectric.buildActivity(EditActivity::class.java, i).setup().get(), "11-edit-music")
+    }
+
+    @Test fun playlistLinks() {
+        fun u(s: String) = Music.playlistUri(s).toString()
+        org.junit.Assert.assertEquals("https://music.youtube.com/watch?list=PLabc_1-x",
+            u("https://music.youtube.com/playlist?list=PLabc_1-x&si=XyZ"))
+        org.junit.Assert.assertEquals("https://music.youtube.com/watch?list=LM", u("LM"))
+        org.junit.Assert.assertEquals("https://music.youtube.com/watch?list=OLAK5uy_q",
+            u("https://music.youtube.com/watch?v=abc&list=OLAK5uy_q"))
+    }
+
     /** Seoul, 2026-12-17: sunrise about 07:43, sunset about 17:15 (KASI almanac). */
     @Test fun sunTimes() {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Seoul"))

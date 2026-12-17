@@ -42,7 +42,7 @@ object Engine {
         // A car or headset needs a moment to take over audio.
         if (event is Event.Bluetooth && event.connected && r.actions.any { it.type.opensScreen }) Thread.sleep(3000)
         if (r.restoreOnEnd && r.trigger.opposite != null && r.restorable) {
-            History.saveSnapshot(ctx, r.id, Actions.snapshot(ctx))
+            History.saveSnapshot(ctx, r.id, Actions.snapshot(ctx, r))
         }
         run(ctx, r, fromForeground, record = true)
     }

@@ -74,6 +74,9 @@ object Perms {
         if (TriggerType.NOTIFICATION in triggers) out += Perm(
             "알림 읽기", "받은 알림에 반응하려면 필요해요. 내용은 저장·전송하지 않아요",
             notificationListenerOn(a), open(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        else if (ActionType.MUSIC in actions || ActionType.MUSIC_PAUSE in actions) out += Perm(
+            "알림 읽기 (음악 제어)", "음악 앱의 재생·일시정지를 정확하게 조작하려면 필요해요. 알림 내용은 읽지 않아요",
+            notificationListenerOn(a), open(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
 
         if (TriggerType.NFC in triggers) {
             val adapter = NfcAdapter.getDefaultAdapter(a)
