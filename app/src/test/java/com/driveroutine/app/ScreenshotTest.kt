@@ -168,6 +168,10 @@ class ScreenshotTest {
         org.junit.Assert.assertEquals("https://music.youtube.com/watch?list=LM", u("LM"))
         org.junit.Assert.assertEquals("https://music.youtube.com/watch?list=OLAK5uy_q",
             u("https://music.youtube.com/watch?v=abc&list=OLAK5uy_q"))
+        org.junit.Assert.assertEquals("spotify:playlist:37i9dQZF1DX",
+            Music.playlistUri("https://open.spotify.com/playlist/37i9dQZF1DX?si=ab12", "com.spotify.music").toString())
+        org.junit.Assert.assertEquals("https://www.melon.com/mymusic/playlist/1",
+            Music.playlistUri("https://www.melon.com/mymusic/playlist/1", "com.iloen.melon").toString())
     }
 
     /** Seoul, 2026-12-17: sunrise about 07:43, sunset about 17:15 (KASI almanac). */

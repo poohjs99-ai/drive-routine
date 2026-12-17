@@ -186,7 +186,7 @@ class Action(
 
     val music get() = try { Music.Mode.valueOf(musicMode) } catch (e: Exception) { Music.Mode.RESUME }
     val musicPkg get() = pkg.ifBlank { Music.YT_MUSIC }
-    val musicApp get() = if (pkg.isBlank()) Music.YT_MUSIC_LABEL else appLabel
+    val musicApp get() = if (pkg.isBlank()) Music.YT_MUSIC_LABEL else appLabel.ifBlank { Music.app(pkg)?.label ?: pkg }
 
     private fun musicWhat() = when (music) {
         Music.Mode.RESUME -> "최근 듣던 곡"

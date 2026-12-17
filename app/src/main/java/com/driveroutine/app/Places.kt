@@ -85,17 +85,45 @@ object Places {
 
     fun activityName(code: Int) = activityCodes.entries.firstOrNull { it.value == code }?.key
 
-    /** Current position for "use my location"; null without permission or a fix. */
+    fun locationOn(ctx: Context) = ctx.getSystemService(android.location.LocationManager::class.java)
+        .let { if (Build.VERSION.SDK_INT >= 28) it.isLocationEnabled else it.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) }
+
+    /**
+     * Current position for "use my location". Tries a fresh fix for up to 20 s,
+     * then the last known position, so it also works indoors.
+     */
     @SuppressLint("MissingPermission")
     fun current(ctx: Context, done: (Location?) -> Unit) {
         if (!granted(ctx, Manifest.permission.ACCESS_FINE_LOCATION) &&
             !granted(ctx, Manifest.permission.ACCESS_COARSE_LOCATION)
         ) return done(null)
-        LocationServices.getFusedLocationProviderClient(ctx)
-            .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
-            .addOnSuccessListener { done(it) }
-            .addOnFailureListener { done(null) }
+        val client = LocationServices.getFusedLocationProviderClient(ctx)
+        val fine = granted(ctx, Manifest.permission.ACCESS_FINE_LOCATION)
+        val req = com.google.android.gms.location.CurrentLocationRequest.Builder()
+            .setPriority(if (fine) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY)
+            .setDurationMillis(20_000)
+            .setMaxUpdateAgeMillis(60_000)
+            .build()
+        fun lastKnown() {
+            client.lastLocation
+                .addOnSuccessListener { loc -> done(loc ?: systemLastKnown(ctx)) }
+                .addOnFailureListener { done(systemLastKnown(ctx)) }
+        }
+        try {
+            client.getCurrentLocation(req, null)
+                .addOnSuccessListener { loc -> if (loc != null) done(loc) else lastKnown() }
+                .addOnFailureListener { lastKnown() }
+        } catch (e: Exception) {
+            done(systemLastKnown(ctx))
+        }
     }
+
+    /** Android's own last fix, for phones where Play services has none. */
+    @SuppressLint("MissingPermission")
+    private fun systemLastKnown(ctx: Context): Location? = try {
+        val lm = ctx.getSystemService(android.location.LocationManager::class.java)
+        lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }
+    } catch (e: Exception) { null }
 }
 
 class GeofenceReceiver : BroadcastReceiver() {

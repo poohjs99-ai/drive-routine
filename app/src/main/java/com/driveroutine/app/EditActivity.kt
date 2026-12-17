@@ -96,8 +96,19 @@ class EditActivity : BaseActivity() {
             }
             r.trigger.isPlace -> {
                 addView(edit(r.placeName, "장소 이름 (예: 회사)") { r.placeName = it })
-                addView(hint(if (r.hasLocation) "📍 %.5f, %.5f".format(r.lat, r.lng) else "아직 위치를 정하지 않았어요."))
-                addView(button("지금 있는 곳으로 정하기") { useCurrentLocation() }, block(top = 4))
+                addView(hint(when {
+                    locating -> "📡 위치를 찾는 중… (최대 20초)"
+                    r.hasLocation -> "📍 %.5f, %.5f".format(r.lat, r.lng) + (lastAccuracy?.let { "  · 오차 약 ${it}m" } ?: "")
+                    else -> "아직 위치를 정하지 않았어요. 그 장소에 있을 때 아래 버튼을 누르세요."
+                }))
+                addView(row(
+                    button(if (r.hasLocation) "📍 지금 위치로 다시 정하기" else "📍 지금 있는 곳으로 정하기") { useCurrentLocation() }
+                        .apply { layoutParams = weight1() },
+                    *(if (r.hasLocation) arrayOf(button("지도") { showOnMap() }) else emptyArray())
+                ), block(top = 4))
+                if (r.hasLocation && Build.VERSION.SDK_INT >= 29 &&
+                    checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED)
+                    addView(button("⚠ 위치 '항상 허용' 켜기 (앱을 닫아도 동작)") { offerBackgroundLocation() }, block(top = 4))
                 var typed = ""
                 addView(row(
                     edit("", "좌표 또는 구글 지도 링크 붙여넣기") { typed = it }.apply { layoutParams = weight1() },
@@ -189,7 +200,10 @@ class EditActivity : BaseActivity() {
                         setTypeface(typeface, android.graphics.Typeface.BOLD)
                         background = rounded(tint(accent, 0x14), 12)
                     }
-                    setOnClickListener { r.trigger = t; dialog.dismiss(); render() }
+                    setOnClickListener {
+                        r.trigger = t; dialog.dismiss(); render()
+                        if (t.isPlace && !r.hasLocation) useCurrentLocation()
+                    }
                 })
             }
         }
@@ -204,16 +218,69 @@ class EditActivity : BaseActivity() {
             })
         }
 
+    private var locating = false
+
+    /** "지금 있는 곳으로": permission → location switch → fix → offer "항상 허용". */
     private fun useCurrentLocation() {
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+        val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) {
+            val asked = getPreferences(MODE_PRIVATE).getBoolean("askedLocation", false)
+            if (asked && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                // Android won't show the dialog again; only the settings page can grant it now.
+                return askToOpen("위치 권한이 꺼져 있어요", "설정 → 권한 → 위치에서 '앱 사용 중에만 허용'과 '정확한 위치'를 켜 주세요.",
+                    Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
+            }
+            getPreferences(MODE_PRIVATE).edit().putBoolean("askedLocation", true).apply()
             requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 12)
             return
         }
-        toast("위치를 찾는 중…")
+        if (!Places.locationOn(this)) return askToOpen("휴대폰 위치가 꺼져 있어요",
+            "빠른 설정에서 '위치'를 켜거나, 아래 버튼으로 위치 설정을 켜 주세요.",
+            Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+        if (locating) return
+        locating = true
+        render()
         Places.current(this) { loc ->
-            if (loc == null) toast("위치를 못 찾았어요. GPS가 켜져 있는지 확인해 주세요.")
-            else { r.lat = loc.latitude; r.lng = loc.longitude; render() }
+            locating = false
+            if (loc == null) {
+                toast("위치를 못 찾았어요. 창가나 밖에서 다시 눌러 주세요")
+                render()
+                return@current
+            }
+            r.lat = loc.latitude; r.lng = loc.longitude
+            if (r.trigger.isPlace && loc.hasAccuracy() && loc.accuracy > r.radius) r.radius = listOf(100, 200, 500, 1000)
+                .firstOrNull { it >= loc.accuracy } ?: 1000
+            lastAccuracy = if (loc.hasAccuracy()) loc.accuracy.toInt() else null
+            render()
+            if (!fine) toast("대략적인 위치라 오차가 커요. 권한에서 '정확한 위치'를 켜면 더 정확해요")
+            else if (r.trigger.isPlace) offerBackgroundLocation()
         }
+    }
+
+    private var lastAccuracy: Int? = null
+
+    /** Geofences only fire with the app closed when location is "항상 허용". */
+    private fun offerBackgroundLocation() {
+        if (Build.VERSION.SDK_INT < 29 ||
+            checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED) return
+        AlertDialog.Builder(this)
+            .setTitle("위치를 '항상 허용'으로 바꿔 주세요")
+            .setMessage("앱을 닫아 두어도 장소에 도착·출발하는 걸 알려면 필요해요.\n\n다음 화면에서 '항상 허용'을 골라 주세요.")
+            .setPositiveButton("설정하기") { _, _ -> requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 13) }
+            .setNegativeButton("나중에", null).show()
+    }
+
+    private fun askToOpen(title: String, msg: String, intent: Intent) {
+        AlertDialog.Builder(this).setTitle(title).setMessage(msg)
+            .setPositiveButton("설정 열기") { _, _ -> startActivity(intent) }
+            .setNegativeButton("취소", null).show()
+    }
+
+    private fun showOnMap() {
+        val label = android.net.Uri.encode(r.placeName.ifBlank { "루틴 장소" })
+        val uri = android.net.Uri.parse("geo:${r.lat},${r.lng}?q=${r.lat},${r.lng}($label)")
+        try { startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (e: Exception) { toast("지도 앱이 없어요") }
     }
 
     /** Accepts "37.5,127.0" or a Google Maps link with @lat,lng or q=lat,lng. */
@@ -336,8 +403,17 @@ class EditActivity : BaseActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED) return
-        when (requestCode) { 10 -> pickDevices(); 11 -> addCurrentWifi(); 12 -> useCurrentLocation() }
+        // Approximate-only location still counts: any granted result goes on.
+        if (grantResults.none { it == PackageManager.PERMISSION_GRANTED }) {
+            if (requestCode == 12) toast("위치 권한이 없으면 현재 위치를 쓸 수 없어요")
+            return
+        }
+        when (requestCode) {
+            10 -> pickDevices()
+            11 -> addCurrentWifi()
+            12 -> useCurrentLocation()
+            13 -> { toast("'항상 허용'이 켜졌어요"); render() }
+        }
     }
 
     // ------------------------------------------------------------ conditions
@@ -407,7 +483,8 @@ class EditActivity : BaseActivity() {
                     render()
                     if (a.type == ActionType.LAUNCH_APP) pickApp(a)
                     if (a.type == ActionType.MUSIC) {
-                        a.musicMode = Music.Mode.PLAYLIST.name; a.url = "LM"; a.text = Music.PRESETS[0].second
+                        val app = Music.defaultApp(this@EditActivity)
+                        a.pkg = app.pkg; a.appLabel = app.label; a.musicMode = Music.Mode.RESUME.name
                         render()
                     }
                 }
@@ -475,31 +552,59 @@ class EditActivity : BaseActivity() {
     }
 
     private fun musicBox(box: LinearLayout, a: Action) = with(box) {
-        addView(button("${a.musicApp}  ▾") {
-            AlertDialog.Builder(this@EditActivity).setTitle("음악 앱")
-                .setItems(arrayOf(Music.YT_MUSIC_LABEL, "다른 앱 고르기…")) { _, i ->
-                    if (i == 0) { a.pkg = ""; a.appLabel = ""; render() }
-                    else pickApp(allowAny = false) { pkg, label -> a.pkg = pkg; a.appLabel = label; render() }
-                }.show()
-        }, block(top = 6))
-        addView(chipRow(Music.Mode.values().toList(), a.music, { it.label }) { m ->
+        val known = Music.app(a.musicPkg)
+        val installed = Music.installed(context, a.musicPkg)
+        val modes = Music.Mode.values().filter {
+            when (it) {
+                Music.Mode.RESUME -> true
+                Music.Mode.PLAYLIST -> known?.playlists ?: true
+                Music.Mode.SEARCH -> Music.supportsSearch(context, a.musicPkg)
+            }
+        }
+        if (a.music !in modes) a.musicMode = Music.Mode.RESUME.name
+
+        addView(button("${a.musicApp}  ▾") { pickMusicApp(a) }, block(top = 6))
+        if (!installed) addView(button("⚠ ${a.musicApp} 설치하기") { openStore(a.musicPkg) }, block(top = 4))
+        addView(chipRow(modes, a.music, { it.label }) { m ->
             if (m != a.music) { a.musicMode = m.name; a.url = ""; a.text = "" }
         })
         when (a.music) {
             Music.Mode.RESUME -> addView(hint("${a.musicApp}에서 마지막으로 듣던 곡을 이어서 틀어요."))
             Music.Mode.PLAYLIST -> {
-                if (a.musicPkg == Music.YT_MUSIC) addView(chipRow<Pair<String, String>?>(Music.PRESETS, Music.PRESETS.firstOrNull { it.first == a.url },
+                val presets = known?.presets.orEmpty()
+                if (presets.isNotEmpty()) addView(chipRow<Pair<String, String>?>(presets, presets.firstOrNull { it.first == a.url },
                     { it?.second ?: "" }) { p -> if (p != null) { a.url = p.first; a.text = p.second } })
-                addView(edit(if (Music.PRESETS.any { it.first == a.url }) "" else a.url, "또는 플레이리스트 공유 링크 붙여넣기") {
+                addView(edit(if (presets.any { it.first == a.url }) "" else a.url,
+                    if (presets.isEmpty()) "플레이리스트 공유 링크 붙여넣기" else "또는 플레이리스트 공유 링크 붙여넣기") {
                     a.url = it.trim(); a.text = if (it.isBlank()) "" else "내 플레이리스트"
                 }.apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI })
-                addView(hint("${a.musicApp}에서 플레이리스트 → 공유 → 링크 복사 후 붙여넣으면 돼요."))
+                addView(hint("${a.musicApp}에서 플레이리스트 화면 → 공유(⋮ 또는 ↗) → 링크 복사 후 붙여넣으면 돼요. " +
+                    "링크만 열리고 재생이 안 되면 재생 버튼을 대신 눌러요."))
             }
             Music.Mode.SEARCH -> {
                 addView(edit(a.text, "예: 출근길 신나는 노래, 아이유") { a.text = it })
                 addView(hint("검색 결과 중 가장 잘 맞는 곡이나 재생목록을 바로 틀어요."))
             }
         }
+        if (known?.playlists == false) addView(hint("${a.musicApp}은(는) 플레이리스트 링크를 지원하지 않아 '최근 듣던 곡'만 쓸 수 있어요."))
+        if (installed && !Music.supportsSearch(context, a.musicPkg))
+            addView(hint("${a.musicApp}은(는) '검색해서 재생'을 지원하지 않아요."))
+    }
+
+    /** The popular music apps, installed ones first, plus any other app. */
+    private fun pickMusicApp(a: Action) {
+        val apps = Music.APPS.sortedBy { !Music.installed(this, it.pkg) }
+        val names = apps.map { if (Music.installed(this, it.pkg)) "✓  ${it.label}" else "     ${it.label}  (설치 안 됨)" } + "기타 앱 고르기…"
+        AlertDialog.Builder(this).setTitle("음악 앱")
+            .setItems(names.toTypedArray()) { _, i ->
+                if (i == apps.size) pickApp(allowAny = false) { pkg, label -> a.pkg = pkg; a.appLabel = label; render() }
+                else { a.pkg = apps[i].pkg; a.appLabel = apps[i].label; a.url = ""; a.text = ""; render() }
+            }.show()
+    }
+
+    private fun openStore(pkg: String) {
+        try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=$pkg"))) }
+        catch (e: Exception) { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=$pkg"))) }
     }
 
     private fun addChannel(a: Action, text: String) {
