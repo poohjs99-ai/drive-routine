@@ -95,14 +95,14 @@ class EditActivity : BaseActivity() {
                 addView(button("지금 연결된 와이파이 추가") { addCurrentWifi() }, block(top = 4))
             }
             r.trigger.isPlace -> {
-                addView(edit(r.placeName, "장소 이름 (예: 회사)") { r.placeName = it })
-                addView(placeBox(), block(top = 8))
+                addView(label("장소 이름", 13f).apply { setTextColor(subText); setPadding(dp(4), dp(14), 0, 0) })
+                addView(edit(r.placeName, "예: 회사, 집, 헬스장") { r.placeName = it })
+                addView(placeBox(), block(top = 10))
                 addView(LinearLayout(context).apply {
-                    addView(button("📍 현재 위치") { useCurrentLocation() }, weight1())
-                    addView(button("🔍 검색") { searchPlace() }, weight1().apply { marginStart = dp(6) })
-                    if (r.hasLocation) addView(button("🗺 지도") { showOnMap() }, weight1().apply { marginStart = dp(6) })
-                }, block(top = 8))
-                addView(label("반경", 14f).apply { setPadding(0, dp(14), 0, dp(6)) })
+                    addView(smallButton("📍  현재 위치") { useCurrentLocation() }, weight1())
+                    addView(smallButton("🔍  주소·링크 검색") { searchPlace() }, weight1().apply { marginStart = dp(8) })
+                }, block(top = 10))
+                addView(label("반경", 13f).apply { setTextColor(subText); setPadding(dp(4), dp(16), 0, dp(6)) })
                 addView(chipRow(listOf(100, 200, 500, 1000), r.radius, { if (it < 1000) "${it}m" else "1km" }) { r.radius = it })
                 if (r.hasLocation && Build.VERSION.SDK_INT >= 29 &&
                     checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED)
@@ -279,31 +279,79 @@ class EditActivity : BaseActivity() {
             .setNegativeButton("취소", null).show()
     }
 
-    private fun showOnMap() {
-        val label = android.net.Uri.encode(r.placeName.ifBlank { "루틴 장소" })
-        val uri = android.net.Uri.parse("geo:${r.lat},${r.lng}?q=${r.lat},${r.lng}($label)")
-        try { startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (e: Exception) { toast("지도 앱이 없어요") }
+    /** Map apps that understand a position, each in its own link format. */
+    private fun mapApps(): List<Pair<String, Intent>> {
+        val lat = r.lat; val lng = r.lng
+        val name = android.net.Uri.encode(r.placeName.ifBlank { "루틴 장소" })
+        return listOf(
+            "카카오맵" to Intent(Intent.ACTION_VIEW, android.net.Uri.parse("kakaomap://look?p=$lat,$lng")).setPackage("net.daum.android.map"),
+            "네이버 지도" to Intent(Intent.ACTION_VIEW,
+                android.net.Uri.parse("nmap://place?lat=$lat&lng=$lng&name=$name&appname=$packageName")).setPackage("com.nhn.android.nmap"),
+            "구글 지도" to Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:$lat,$lng?q=$lat,$lng($name)"))
+                .setPackage("com.google.android.apps.maps"),
+        ).filter { it.second.resolveActivity(packageManager) != null }
     }
 
-    /** Where the place is: its address, or what is happening right now. */
+    private fun showOnMap() {
+        val apps = mapApps()
+        when (apps.size) {
+            0 -> startActivity(Intent(Intent.ACTION_VIEW,
+                android.net.Uri.parse("https://www.openstreetmap.org/?mlat=${r.lat}&mlon=${r.lng}#map=17/${r.lat}/${r.lng}")))
+            1 -> startActivity(apps[0].second)
+            else -> AlertDialog.Builder(this).setTitle("어느 지도로 볼까요?")
+                .setItems(apps.map { it.first }.toTypedArray()) { _, i -> startActivity(apps[i].second) }.show()
+        }
+    }
+
+    /** A quieter, single-line button for secondary actions. */
+    private fun smallButton(text: String, onClick: () -> Unit) = button(text) { onClick() }.apply {
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        textSize = 14f
+        setPadding(dp(8), dp(12), dp(8), dp(12))
+    }
+
+    /** Where the place is: a small map with the radius, its address, or what is happening right now. */
     private fun placeBox() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = rounded(chipColor, 14)
-        setPadding(dp(14), dp(12), dp(14), dp(12))
+        background = rounded(chipColor, 16)
+        setPadding(dp(6), dp(6), dp(6), dp(12))
         when {
-            locating -> {
+            locating -> addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(10), dp(10), dp(10), 0)
                 addView(label("📡  현재 위치를 찾는 중…", 15f, bold = true))
                 addView(hint("최대 20초 걸려요. 실내라면 창가에서 더 빨라요."))
-            }
+            })
             r.hasLocation -> {
-                addView(label("📍  " + r.placeAddress.ifBlank { "선택한 위치" }, 15f, bold = true))
-                val accuracy = lastAccuracy?.let { " · 오차 약 ${it}m" } ?: ""
-                addView(hint("반경 ${if (r.radius < 1000) "${r.radius}m" else "1km"} 안에 들어오면 감지$accuracy"))
+                addView(MiniMap(context, night, accent).apply {
+                    show(r.lat, r.lng, r.radius)
+                    setOnClickListener { showOnMap() }
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(170)))
+                addView(LinearLayout(context).apply {
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(dp(10), dp(10), dp(6), 0)
+                    addView(LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(label(r.placeAddress.ifBlank { "선택한 위치" }, 15f, bold = true))
+                        val accuracy = lastAccuracy?.let { " · 오차 약 ${it}m" } ?: ""
+                        addView(hint("반경 ${if (r.radius < 1000) "${r.radius}m" else "1km"} 안에 들어오면 감지$accuracy"))
+                    }, weight1())
+                    addView(TextView(context).apply {
+                        text = "지도 ›"; textSize = 13f
+                        setTypeface(typeface, android.graphics.Typeface.BOLD)
+                        setTextColor(accent)
+                        setPadding(dp(10), dp(8), dp(4), dp(8))
+                        setOnClickListener { showOnMap() }
+                    })
+                })
             }
-            else -> {
+            else -> addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(10), dp(10), dp(10), 0)
                 addView(label("아직 장소를 정하지 않았어요", 15f, bold = true))
-                addView(hint("그곳에 있다면 '현재 위치', 아니면 '검색'으로 주소나 지도 링크를 넣어 주세요."))
-            }
+                addView(hint("그곳에 있다면 '현재 위치', 아니면 주소나 지도 앱의 공유 링크로 찾아 주세요."))
+            })
         }
     }
 
