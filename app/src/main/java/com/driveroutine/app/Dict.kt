@@ -461,6 +461,75 @@ NFC를 켜 주세요|Please turn on NFC|请开启 NFC|NFC をオンにしてく�
 잠금 해제 상태 유지 중이라 화면에 열림|opened on screen (Extend Unlock is on)|已在屏幕上打开（保持解锁已开启）|画面に表示（ロック解除の延長中）
 💡 갤럭시 '잠금 해제 상태 유지'에 차 블루투스를 신뢰할 수 있는 기기로 등록하면, 차에서는 잠금이 바로 풀려 앱이 화면에 열리고 재생이 확실해져요  ›|💡 Add your car's Bluetooth as a trusted device in Galaxy 'Extend Unlock': in the car the phone stays unlocked, so the app opens on screen and plays reliably  ›|💡 在 Galaxy"保持解锁"中把车载蓝牙添加为受信任设备后，在车上会直接解锁，应用会在屏幕上打开并可靠播放  ›|💡 Galaxy の「ロック解除の延長」で車の Bluetooth を信頼できるデバイスに登録すると、車内ではすぐロックが解除され、アプリが画面に開いて確実に再生されます  ›
 잠금화면 → 잠금 해제 상태 유지 → 신뢰할 수 있는 기기|Lock screen → Extend Unlock → Trusted devices|锁定屏幕 → 保持解锁 → 受信任的设备|ロック画面 → ロック解除の延長 → 信頼できるデバイス
+길안내 시작|Start navigation|开始导航|ナビを開始
+주차 위치 저장|Save parking spot|保存停车位置|駐車位置を保存
+음성으로 읽어주기|Read aloud|语音朗读|音声で読み上げ
+잠깐 기다리기|Wait|稍等|待機
+슬립 타이머|Sleep timer|睡眠定时器|スリープタイマー
+길안내: |Navigate: |导航：|ナビ：
+(목적지 없음)|(no destination)|（无目的地）|（目的地なし）
+읽어주기: |Read aloud: |朗读：|読み上げ：
+날씨|weather|天气|天気
+일정|events|日程|予定
+ 기다리기| wait| 等待| 待機
+ 뒤 음악 끄기| then stop music| 后停止音乐| 後に音楽を停止
+길안내|Navigation|导航|ナビ
+주차 위치|Parking spot|停车位置|駐車位置
+오늘은 쉬기로 함|resting today|今天休息|今日はお休み
+오늘은 공휴일|today is a public holiday|今天是公众假日|今日は祝日
+이어폰이 연결돼 있지 않음|no earphones connected|未连接耳机|イヤホンが接続されていません
+충전 중이 아님|not charging|未在充电|充電中ではありません
+현재 위치를 알 수 없음|current location unknown|无法获取当前位置|現在地が分かりません
+」 실행할지 알림으로 물어봄|」 asked by notification whether to run|」已通过通知询问是否运行|」実行するか通知で確認
+ 뒤 이어서 실행| later, the rest runs| 后继续运行| 後に続きを実行
+」 이어서 실행: |」 continued: |」继续运行：|」続きを実行：
+목적지가 없어요|No destination|没有目的地|目的地がありません
+길안내 앱이 없어요|No navigation app|没有导航应用|ナビアプリがありません
+눌러서 길안내 시작|Tap to start navigation|点按开始导航|タップしてナビを開始
+주차 위치를 못 찾았어요 (위치 권한·GPS 확인)|Couldn't find the parking spot (check location permission/GPS)|找不到停车位置（请检查位置权限/GPS）|駐車位置が見つかりません（位置情報の権限・GPSを確認）
+🅿️ 주차 위치를 저장했어요|🅿️ Parking spot saved|🅿️ 已保存停车位置|🅿️ 駐車位置を保存しました
+눌러서 지도에서 보기|Tap to see it on a map|点按在地图上查看|タップして地図で表示
+읽어줌: |Read aloud: |已朗读：|読み上げ：
+읽어줄 내용이 없어요|Nothing to read|没有要朗读的内容|読み上げる内容がありません
+음성 읽기를 쓸 수 없어요 (TTS 엔진 확인)|Text-to-speech isn't available (check the TTS engine)|无法使用语音朗读（请检查 TTS 引擎）|音声読み上げを使えません（TTS エンジンを確認）
+ 뒤 음악 끄기 예약| — music will stop then| 后停止音乐（已预约）| 後に音楽停止を予約
+티맵|TMAP|TMAP|TMAP
+💤 슬립 타이머: |💤 Sleep timer: |💤 睡眠定时器：|💤 スリープタイマー：
+」 실행할까요?|」 — run now?|」要运行吗？|」を実行しますか？
+▶ 실행|▶ Run|▶ 运行|▶ 実行
+오늘은 쉬기|Rest today|今天休息|今日は休む
+」 오늘은 쉬기로 함|」 resting today|」今天休息|」今日はお休み
+공휴일에는 쉬기|Skip public holidays|公众假日休息|祝日は休む
+이어폰이 연결돼 있을 때만|Only with earphones connected|仅在连接耳机时|イヤホン接続中のみ
+충전 중일 때만|Only while charging|仅在充电时|充電中のみ
+특정 장소에 있을 때만|Only at a certain place|仅在指定地点时|特定の場所にいるときのみ
+반경 300m 안에 있을 때만 실행해요. 확인할 때 위치를 한 번 읽어요.|Runs only within 300 m. Reads your location once to check.|仅在 300 米范围内运行。检查时会读取一次位置。|半径300m以内にいるときだけ実行します。確認時に一度位置を読み取ります。
+실행 전에 물어보기|Ask before running|运行前询问|実行前に確認
+조건이 맞으면 알림으로 [실행] / [오늘은 쉬기]를 물어봐요. 15분 안에 안 누르면 넘어가요.|When conditions match, a notification asks [Run] / [Rest today]. Skipped if not tapped within 15 minutes.|条件满足时，会通过通知询问 [运行] / [今天休息]。15 分钟内未点按则跳过。|条件が合うと通知で [実行] / [今日は休む] を確認します。15分以内に押さなければスキップします。
+오늘만 쉬기|Rest today only|仅今天休息|今日だけ休む
+현재 위치|Current location|当前位置|現在地
+아직 목적지를 정하지 않았어요|No destination set yet|尚未设置目的地|まだ目的地を設定していません
+🔍  목적지 찾기|🔍  Find destination|🔍  查找目的地|🔍  目的地を検索
+카카오맵·네이버 지도·티맵·구글 지도 중 하나를 설치해 주세요.|Install Kakao Map, Naver Map, TMAP or Google Maps.|请安装 Kakao 地图、Naver 地图、TMAP 或谷歌地图之一。|カカオマップ・NAVER 地図・TMAP・Google マップのいずれかをインストールしてください。
+길안내 앱|Navigation app|导航应用|ナビアプリ
+지금 위치를 주차 위치로 저장하고 알림으로 알려 줘요. 첫 화면에서도 볼 수 있어요. '블루투스 기기 연결 해제'(차) 트리거와 함께 쓰면 좋아요.|Saves where you are as the parking spot and tells you in a notification. It also shows on the home screen. Works well with the 'Bluetooth device disconnected' (car) trigger.|将当前位置保存为停车位置并通过通知告知，也会显示在首页。适合与"蓝牙设备已断开"（汽车）触发器一起使用。|現在地を駐車位置として保存し通知でお知らせします。トップ画面にも表示されます。「Bluetooth デバイス切断」（車）トリガーと組み合わせると便利です。
+읽어줄 말 (선택) 예: 좋은 아침이에요|Words to read (optional), e.g. Good morning|要朗读的话（可选）例：早上好|読み上げる言葉（任意）例：おはようございます
+오늘 날씨 읽어주기|Read today's weather|朗读今天天气|今日の天気を読み上げ
+오늘 남은 일정 읽어주기|Read the rest of today's events|朗读今天剩余日程|今日の残りの予定を読み上げ
+차나 이어폰으로 연결된 스피커에서 음성으로 읽어 줘요. 날씨는 대략적인 위치로 Open-Meteo에서 가져와요.|Reads aloud through the car or earphones. Weather comes from Open-Meteo using your approximate location.|通过汽车或耳机朗读。天气根据大致位置从 Open-Meteo 获取。|車やイヤホンのスピーカーで読み上げます。天気はおおよその位置で Open-Meteo から取得します。
+기다린 뒤 아래에 있는 동작을 이어서 실행해요.|After waiting, the actions below run.|等待后继续运行下方的动作。|待った後、下のアクションを続けて実行します。
+정한 시간이 지나면 재생 중인 음악·영상을 멈춰요.|After the set time, stops the music or video that's playing.|到时间后停止正在播放的音乐或视频。|設定時間が過ぎると再生中の音楽・動画を止めます。
+길안내 목적지를 정해 주세요|Set the navigation destination|请设置导航目的地|ナビの目的地を設定してください
+조건의 장소를 정해 주세요|Set the place for the condition|请设置条件中的地点|条件の場所を設定してください
+💤 오늘 쉼|💤 Resting today|💤 今天休息|💤 今日はお休み
+💤 오늘 쉬기 취소|💤 Don't rest today|💤 取消今天休息|💤 今日のお休みを取り消す
+💤 오늘만 쉬기|💤 Rest today only|💤 仅今天休息|💤 今日だけ休む
+▶ 지금 실행|▶ Run now|▶ 立即运行|▶ 今すぐ実行
+⧉ 복제|⧉ Duplicate|⧉ 复制|⧉ 複製
+지도 앱이 없어요|No map app|没有地图应用|地図アプリがありません
+와이파이 이름, 장소, 주차 위치를 알려면 필요해요|Needed for Wi-Fi names, places and the parking spot|用于获取 Wi-Fi 名称、地点和停车位置|Wi-Fi 名・場所・駐車位置を知るために必要です
+일정 시각을 알고 읽어주려면 필요해요|Needed to know and read out your events|用于获取并朗读日程|予定を知って読み上げるために必要です
+방금 저장|saved just now|刚刚保存|たった今保存
 켜진 루틴 |Active routines |已开启例程 |オンのルーティン 
 월|M|一|月
 화|T|二|火
@@ -496,6 +565,10 @@ NFC를 켜 주세요|Please turn on NFC|请开启 NFC|NFC をオンにしてく�
 
     /** Text with numbers or names in it. */
     val patterns: List<Pair<Regex, (MatchResult) -> String>> = listOf(
+        Regex("(\\d+)(분|시간) 전에 저장") to { m -> val (n, u) = m.destructured
+            if (u == "분") p("saved $n min ago", "$n 分钟前保存", "${n}分前に保存") else p("saved $n h ago", "$n 小时前保存", "${n}時間前に保存") },
+        Regex("(\\d+)초") to { m -> val n = m.groupValues[1]; p("$n sec", "$n 秒", "${n}秒") },
+        Regex("'([^']+)'에 있지 않음") to { m -> val x = m.groupValues[1]; p("not at '$x'", "不在'$x'", "「$x」にいません") },
         Regex("켜진 루틴 (\\d+)개 · 전체 (\\d+)개") to { m -> val (a, b) = m.destructured
             p("$a on · $b total", "已开启 $a 个 · 共 $b 个", "オン $a 件 · 全 $b 件") },
         Regex("^전체 (\\d+)$") to { m -> "${w("전체")} ${m.groupValues[1]}" },

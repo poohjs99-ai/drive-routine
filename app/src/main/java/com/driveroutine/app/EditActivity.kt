@@ -362,7 +362,14 @@ class EditActivity : BaseActivity() {
     }
 
     /** One box for an address, a place name, a map link (short links too) or coordinates. */
-    private fun searchPlace() {
+    private fun searchPlace() = searchSpot { lat, lng, label ->
+        lastAccuracy = null
+        setPlace(lat, lng, label)
+        if (r.placeName.isBlank()) toast("장소 이름도 적어 주세요 (예: 회사)")
+    }
+
+    /** Finds a spot from what the user types and hands it to [onPick]. */
+    private fun searchSpot(onPick: (Double, Double, String) -> Unit) {
         val input = android.widget.EditText(this).apply {
             hint = "주소, 장소 이름 또는 지도 링크"
             isSingleLine = true
@@ -386,14 +393,12 @@ class EditActivity : BaseActivity() {
                     main.post {
                         when (spots.size) {
                             0 -> toast("찾지 못했어요. 주소를 더 자세히 쓰거나 지도 앱의 공유 링크를 붙여넣어 주세요")
-                            1 -> { setPlace(spots[0].lat, spots[0].lng, spots[0].label); lastAccuracy = null }
+                            1 -> onPick(spots[0].lat, spots[0].lng, spots[0].label)
                             else -> Dlg(this).setTitle("어느 곳인가요?")
                                 .setItems(spots.map { it.label }.toTypedArray()) { _, i ->
-                                    lastAccuracy = null
-                                    setPlace(spots[i].lat, spots[i].lng, spots[i].label)
+                                    onPick(spots[i].lat, spots[i].lng, spots[i].label)
                                 }.show()
                         }
-                        if (spots.isNotEmpty() && r.placeName.isBlank()) toast("장소 이름도 적어 주세요 (예: 회사)")
                     }
                 }
             }
@@ -553,6 +558,45 @@ class EditActivity : BaseActivity() {
                 }
             })
             addView(switchRow("하루에 한 번만 실행", r.oncePerDay) { r.oncePerDay = it })
+            addView(switchRow("공휴일에는 쉬기", r.skipHolidays) { r.skipHolidays = it })
+            addView(switchRow("이어폰이 연결돼 있을 때만", r.needHeadset) { r.needHeadset = it })
+            addView(switchRow("충전 중일 때만", r.needCharging) { r.needCharging = it })
+            addView(switchRow("특정 장소에 있을 때만", r.atPlace) { r.atPlace = it; render() })
+            if (r.atPlace) {
+                addView(label(if (r.hasAtPlace) "📍 " + r.atName.ifBlank { "선택한 위치" } else "아직 장소를 정하지 않았어요", 14f, bold = true)
+                    .apply { setPadding(0, dp(4), 0, dp(4)) })
+                addView(LinearLayout(context).apply {
+                    addView(smallButton("📍  현재 위치") { locateOnce { lat, lng, label -> r.atLat = lat; r.atLng = lng; r.atName = label; render() } },
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
+                    addView(smallButton("🔍  주소·링크 검색") { searchSpot { lat, lng, label -> r.atLat = lat; r.atLng = lng; r.atName = label; render() } },
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                })
+                addView(hint("반경 300m 안에 있을 때만 실행해요. 확인할 때 위치를 한 번 읽어요."))
+            }
+            addView(switchRow("실행 전에 물어보기", r.confirm) { r.confirm = it; render() })
+            if (r.confirm) addView(hint("조건이 맞으면 알림으로 [실행] / [오늘은 쉬기]를 물어봐요. 15분 안에 안 누르면 넘어가요."))
+            addView(switchRow("오늘만 쉬기", r.restsToday) { r.skipDate = if (it) java.time.LocalDate.now().toString() else "" })
+        }
+    }
+
+    /** Reads the current position once (for "장소에 있을 때만"), asking for permission first if needed. */
+    private fun locateOnce(done: (Double, Double, String) -> Unit) {
+        val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 14)
+            return
+        }
+        if (!Places.locationOn(this)) return askToOpen("휴대폰 위치가 꺼져 있어요",
+            "빠른 설정에서 '위치'를 켜거나, 아래 버튼으로 위치 설정을 켜 주세요.",
+            Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+        toast("위치를 찾는 중…")
+        Places.current(this) { loc ->
+            if (loc == null) return@current toast("위치를 못 찾았어요. 창가나 밖에서 다시 눌러 주세요")
+            thread {
+                val address = Geo.address(applicationContext, loc.latitude, loc.longitude) ?: "현재 위치"
+                main.post { done(loc.latitude, loc.longitude, address) }
+            }
         }
     }
 
@@ -591,6 +635,16 @@ class EditActivity : BaseActivity() {
                 .setItems(types.map { "${it.emoji}  ${it.label}" }.toTypedArray()) { _, i ->
                     val a = Action(types[i])
                     r.actions += a
+                    render()
+                    when (a.type) {
+                        ActionType.NAVIGATE -> {
+                            a.lockMode = "UNLOCK"
+                            Navi.installed(this@EditActivity).firstOrNull()?.let { a.pkg = it.pkg }
+                        }
+                        ActionType.WAIT -> a.seconds = 30
+                        ActionType.SLEEP_TIMER -> a.seconds = 1800
+                        else -> {}
+                    }
                     render()
                     if (a.type == ActionType.LAUNCH_APP) pickApp(a)
                     if (a.type == ActionType.MUSIC) {
@@ -663,6 +717,36 @@ class EditActivity : BaseActivity() {
             ActionType.NOTIFY -> addView(edit(a.text, "예: 우산 챙기세요") { a.text = it })
             ActionType.MUSIC -> musicBox(this, a)
             ActionType.MUSIC_PAUSE -> addView(hint("지금 재생 중인 음악을 멈춰요."))
+            ActionType.NAVIGATE -> {
+                addView(label(if (a.lat.isNaN()) "아직 목적지를 정하지 않았어요" else "🏁 ${a.text}", 14f, bold = true)
+                    .apply { setPadding(0, dp(4), 0, dp(4)) })
+                addView(button("🔍  목적지 찾기") {
+                    searchSpot { lat, lng, label -> a.lat = lat; a.lng = lng; a.text = label; render() }
+                }, block(top = 2))
+                val apps = Navi.installed(this@EditActivity)
+                if (apps.isEmpty()) addView(hint("카카오맵·네이버 지도·티맵·구글 지도 중 하나를 설치해 주세요."))
+                else {
+                    if (apps.none { it.pkg == a.pkg }) a.pkg = apps[0].pkg
+                    addView(label("길안내 앱", 13f).apply { setTextColor(subText); setPadding(0, dp(10), 0, dp(4)) })
+                    addView(chipRow(apps.map { it.pkg }, a.pkg, { p -> apps.first { it.pkg == p }.label }) { a.pkg = it })
+                }
+            }
+            ActionType.PARK -> addView(hint("지금 위치를 주차 위치로 저장하고 알림으로 알려 줘요. 첫 화면에서도 볼 수 있어요. " +
+                "'블루투스 기기 연결 해제'(차) 트리거와 함께 쓰면 좋아요."))
+            ActionType.SPEAK -> {
+                addView(edit(a.text, "읽어줄 말 (선택) 예: 좋은 아침이에요") { a.text = it })
+                addView(switchRow("오늘 날씨 읽어주기", a.weather) { a.weather = it })
+                addView(switchRow("오늘 남은 일정 읽어주기", a.agenda) { a.agenda = it })
+                addView(hint("차나 이어폰으로 연결된 스피커에서 음성으로 읽어 줘요. 날씨는 대략적인 위치로 Open-Meteo에서 가져와요."))
+            }
+            ActionType.WAIT -> {
+                addView(chipRow(listOf(10, 30, 60, 300, 600, 1800, 3600), a.seconds, { Action.durationLabel(it) }) { a.seconds = it })
+                addView(hint("기다린 뒤 아래에 있는 동작을 이어서 실행해요."))
+            }
+            ActionType.SLEEP_TIMER -> {
+                addView(chipRow(listOf(900, 1800, 2700, 3600, 5400), a.seconds, { Action.durationLabel(it) }) { a.seconds = it })
+                addView(hint("정한 시간이 지나면 재생 중인 음악·영상을 멈춰요."))
+            }
         }
         if (a.type.opensScreen) {
             addView(label("휴대폰이 잠겨 있을 때", 13f).apply { setTextColor(subText); setPadding(0, dp(12), 0, dp(4)) })
@@ -788,6 +872,8 @@ class EditActivity : BaseActivity() {
         r.actions.isEmpty() -> "동작을 하나 이상 추가해 주세요"
         r.actions.any { it.type == ActionType.YOUTUBE_TODAY && it.channels.isEmpty() } -> "유튜브 채널을 추가해 주세요"
         r.actions.any { it.type == ActionType.LAUNCH_APP && it.pkg.isBlank() } -> "실행할 앱을 골라 주세요"
+        r.actions.any { it.type == ActionType.NAVIGATE && it.lat.isNaN() } -> "길안내 목적지를 정해 주세요"
+        r.atPlace && !r.hasAtPlace -> "조건의 장소를 정해 주세요"
         else -> null
     }
 

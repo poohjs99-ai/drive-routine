@@ -149,9 +149,14 @@ enum class ActionType(val label: String, val emoji: String) {
     MEDIA_VOLUME("미디어 볼륨 맞추기", "🔊"),
     NOTIFY("알림 띄우기", "💬"),
     MUSIC("음악 재생", "🎵"),
-    MUSIC_PAUSE("음악 일시정지", "⏸️");
+    MUSIC_PAUSE("음악 일시정지", "⏸️"),
+    NAVIGATE("길안내 시작", "🧭"),
+    PARK("주차 위치 저장", "🅿️"),
+    SPEAK("음성으로 읽어주기", "🗣️"),
+    WAIT("잠깐 기다리기", "⏳"),
+    SLEEP_TIMER("슬립 타이머", "💤");
 
-    val opensScreen get() = this == YOUTUBE_TODAY || this == LAUNCH_APP || this == OPEN_URL || this == MUSIC
+    val opensScreen get() = this == YOUTUBE_TODAY || this == LAUNCH_APP || this == OPEN_URL || this == MUSIC || this == NAVIGATE
 }
 
 /** One action of a routine. Only the fields of its type are used. */
@@ -173,6 +178,14 @@ class Action(
     var player: String = "YOUTUBE",
     /** For actions that open a screen, when the phone is locked: "AUDIO" keeps it locked, "UNLOCK" asks to unlock. */
     var lockMode: String = "AUDIO",
+    /** For NAVIGATE: the destination; its name is in [text] and the map app in [pkg]. */
+    var lat: Double = Double.NaN,
+    var lng: Double = Double.NaN,
+    /** For WAIT and SLEEP_TIMER. */
+    var seconds: Int = 60,
+    /** For SPEAK: also read today's weather and calendar. */
+    var weather: Boolean = true,
+    var agenda: Boolean = true,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("type", type.name)
@@ -188,6 +201,8 @@ class Action(
         .put("text", text)
         .put("musicMode", musicMode)
         .put("player", player).put("lockMode", lockMode)
+        .put("seconds", seconds).put("weather", weather).put("agenda", agenda)
+        .apply { if (!lat.isNaN() && !lng.isNaN()) put("lat", lat).put("lng", lng) }
 
     val music get() = try { Music.Mode.valueOf(musicMode) } catch (e: Exception) { Music.Mode.RESUME }
     val musicPkg get() = pkg.ifBlank { Music.YT_MUSIC }
@@ -209,7 +224,15 @@ class Action(
         ActionType.NOTIFY -> "알림: " + text.ifBlank { "(내용 없음)" }
         ActionType.MUSIC -> "$musicApp: ${musicWhat()}"
         ActionType.MUSIC_PAUSE -> "음악 일시정지"
+        ActionType.NAVIGATE -> "길안내: " + text.ifBlank { "(목적지 없음)" }
+        ActionType.PARK -> "주차 위치 저장"
+        ActionType.SPEAK -> "읽어주기: " + speakWhat()
+        ActionType.WAIT -> durationLabel(seconds) + " 기다리기"
+        ActionType.SLEEP_TIMER -> durationLabel(seconds) + " 뒤 음악 끄기"
     }
+
+    private fun speakWhat() = listOfNotNull(text.takeIf { it.isNotBlank() }?.let { "'$it'" },
+        "날씨".takeIf { weather }, "일정".takeIf { agenda }).joinToString(" · ").ifBlank { "(내용 없음)" }
 
     /** A few words for the routine list. */
     fun shortSummary(): String = type.emoji + " " + when (type) {
@@ -221,9 +244,21 @@ class Action(
         ActionType.NOTIFY -> "알림"
         ActionType.MUSIC -> musicWhat()
         ActionType.MUSIC_PAUSE -> "일시정지"
+        ActionType.NAVIGATE -> text.ifBlank { "길안내" }
+        ActionType.PARK -> "주차 위치"
+        ActionType.SPEAK -> speakWhat()
+        ActionType.WAIT -> durationLabel(seconds)
+        ActionType.SLEEP_TIMER -> durationLabel(seconds)
     }
 
     companion object {
+        /** 30 → "30초", 300 → "5분", 3600 → "1시간". */
+        fun durationLabel(s: Int) = when {
+            s < 60 -> "${s}초"
+            s % 3600 == 0 -> "${s / 3600}시간"
+            else -> "${s / 60}분"
+        }
+
         fun ringerLabel(mode: Int) = when (mode) { 0 -> "무음"; 1 -> "진동"; else -> "소리" }
 
         fun fromJson(o: JSONObject) = Action(
@@ -240,6 +275,9 @@ class Action(
             musicMode = o.optString("musicMode", "RESUME"),
             player = o.optString("player", "YOUTUBE"),
             lockMode = o.optString("lockMode", "AUDIO"),
+            lat = o.optDouble("lat"), lng = o.optDouble("lng"),
+            seconds = o.optInt("seconds", 60),
+            weather = o.optBoolean("weather", true), agenda = o.optBoolean("agenda", true),
         )
     }
 }
@@ -279,7 +317,22 @@ class Routine(
     var tagId: String = "",
     /** When the opposite event comes, put the sound mode and volume back. */
     var restoreOnEnd: Boolean = false,
+    // Extra conditions.
+    var skipHolidays: Boolean = false,
+    var needHeadset: Boolean = false,
+    var needCharging: Boolean = false,
+    var atPlace: Boolean = false,
+    var atName: String = "",
+    var atLat: Double = Double.NaN,
+    var atLng: Double = Double.NaN,
+    /** Ask with a notification before running. */
+    var confirm: Boolean = false,
+    /** A date (yyyy-mm-dd) on which the routine rests. */
+    var skipDate: String = "",
 ) {
+    val hasAtPlace get() = !atLat.isNaN() && !atLng.isNaN()
+    val restsToday get() = skipDate == java.time.LocalDate.now().toString()
+
     val hasLocation get() = !lat.isNaN() && !lng.isNaN()
     val restorable get() = actions.any { it.type == ActionType.SOUND_MODE || it.type == ActionType.MEDIA_VOLUME || it.type == ActionType.MUSIC || it.type == ActionType.YOUTUBE_TODAY }
 
@@ -300,6 +353,9 @@ class Routine(
         .put("battery", battery).put("appPkg", appPkg).put("appLabel", appLabel).put("keyword", keyword)
         .put("intervalMin", intervalMin).put("sunOffset", sunOffset).put("tagId", tagId)
         .put("restoreOnEnd", restoreOnEnd)
+        .put("skipHolidays", skipHolidays).put("needHeadset", needHeadset).put("needCharging", needCharging)
+        .put("atPlace", atPlace).put("atName", atName).put("confirm", confirm).put("skipDate", skipDate)
+        .apply { if (hasAtPlace) put("atLat", atLat).put("atLng", atLng) }
         .apply { if (hasLocation) put("lat", lat).put("lng", lng) }
 
     fun copy(): Routine = fromJson(toJson())
@@ -380,6 +436,14 @@ class Routine(
             sunOffset = o.optInt("sunOffset", 0),
             tagId = o.optString("tagId"),
             restoreOnEnd = o.optBoolean("restoreOnEnd", false),
+            skipHolidays = o.optBoolean("skipHolidays", false),
+            needHeadset = o.optBoolean("needHeadset", false),
+            needCharging = o.optBoolean("needCharging", false),
+            atPlace = o.optBoolean("atPlace", false),
+            atName = o.optString("atName"),
+            atLat = o.optDouble("atLat"), atLng = o.optDouble("atLng"),
+            confirm = o.optBoolean("confirm", false),
+            skipDate = o.optString("skipDate"),
         )
     }
 }

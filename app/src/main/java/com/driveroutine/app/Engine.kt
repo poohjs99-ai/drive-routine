@@ -34,11 +34,21 @@ object Engine {
 
     private fun start(ctx: Context, r: Routine, event: Event, fromForeground: Boolean) {
         val label = name(r)
-        if (r.trigger.hasConditions) skipReason(r)?.let { reason ->
+        if (r.trigger.hasConditions) skipReason(ctx, r)?.let { reason ->
             Store.log(ctx, "「$label」 건너뜀: $reason")
             History.add(ctx, Record(System.currentTimeMillis(), r.id, label, RunStatus.SKIP, reason))
             return
         }
+        if (r.confirm && !fromForeground) {
+            Confirm.ask(ctx, r)
+            Store.log(ctx, "「$label」 실행할지 알림으로 물어봄")
+            return
+        }
+        go(ctx, r, fromForeground, event)
+    }
+
+    /** Runs a routine whose conditions passed (also from the "실행" button of [Confirm]). */
+    fun go(ctx: Context, r: Routine, fromForeground: Boolean, event: Event? = null) {
         // A car or headset needs a moment to take over audio.
         if (event is Event.Bluetooth && event.connected && r.actions.any { it.type.opensScreen }) Thread.sleep(3000)
         if (r.restoreOnEnd && r.trigger.opposite != null && r.restorable) {
@@ -80,14 +90,53 @@ object Engine {
         is Event.Routine -> r.id == e.routineId && type == e.type
     }
 
-    private fun skipReason(r: Routine): String? {
+    private fun skipReason(ctx: Context, r: Routine): String? {
         val today = LocalDate.now()
+        if (r.restsToday) return "오늘은 쉬기로 함"
+        if (r.skipHolidays && Holidays.isHoliday(today)) return "오늘은 공휴일"
         if (today.dayOfWeek.value !in r.days) return "오늘(${Routine.dayName(today.dayOfWeek.value)})은 설정한 요일이 아님"
         if (r.trigger.hasTimeWindow && r.timeLimit && !inWindow(LocalTime.now(), r.startMinute, r.endMinute)) {
             return "시간대(${Routine.fmt(r.startMinute)}~${Routine.fmt(r.endMinute)}) 밖"
         }
         if (r.oncePerDay && r.lastRunDate == today.toString()) return "오늘 이미 실행함"
+        if (r.needHeadset && !PhoneState.headset(ctx)) return "이어폰이 연결돼 있지 않음"
+        if (r.needCharging && !PhoneState.charging(ctx)) return "충전 중이 아님"
+        if (r.atPlace && r.hasAtPlace) {
+            val loc = PhoneState.location(ctx) ?: return "현재 위치를 알 수 없음"
+            if (PhoneState.distance(loc.latitude, loc.longitude, r.atLat, r.atLng) > AT_RADIUS + loc.accuracy)
+                return "'${r.atName.ifBlank { "정한 장소" }}'에 있지 않음"
+        }
         return null
+    }
+
+    /** "장소에 있을 때만": how close counts as being there. */
+    const val AT_RADIUS = 300
+
+    /**
+     * Runs the actions from [from] on. At "잠깐 기다리기" the rest is handed to [Later],
+     * except in a test, which just waits (up to a minute).
+     */
+    private fun runActions(ctx: Context, r: Routine, from: Int, fromForeground: Boolean, test: Boolean): List<Actions.Result> {
+        val out = mutableListOf<Actions.Result>()
+        for (i in from until r.actions.size) {
+            val a = r.actions[i]
+            if (a.type == ActionType.WAIT) {
+                if (test) { Thread.sleep(a.seconds.coerceAtMost(60) * 1000L); continue }
+                Later.runRest(ctx, r.id, i + 1, a.seconds)
+                out += Actions.Result(true, "⏳ ${Action.durationLabel(a.seconds)} 뒤 이어서 실행")
+                break
+            }
+            out += try { Actions.run(ctx, a, fromForeground) } catch (e: Exception) {
+                Actions.Result(false, "${a.type.label} 실패: ${e.message}")
+            }
+        }
+        return out
+    }
+
+    /** The rest of a routine after a wait. */
+    fun runFrom(ctx: Context, r: Routine, from: Int) {
+        val results = runActions(ctx, r, from, fromForeground = false, test = false)
+        if (results.isNotEmpty()) Store.log(ctx, "「${name(r)}」 이어서 실행: " + results.joinToString(" / ") { it.message })
     }
 
     fun inWindow(now: LocalTime, start: Int, end: Int): Boolean {
@@ -103,11 +152,7 @@ object Engine {
         val label = name(r)
         if (r.actions.isEmpty()) return "동작이 없어요".also { Store.log(ctx, "「$label」 $it") }
 
-        val results = r.actions.map { a ->
-            try { Actions.run(ctx, a, fromForeground) } catch (e: Exception) {
-                Actions.Result(false, "${a.type.label} 실패: ${e.message}")
-            }
-        }
+        val results = runActions(ctx, r, 0, fromForeground, test = !record)
         val done = results.any { it.done }
         if (record && done) Store.update(ctx, r.id) { it.lastRunDate = LocalDate.now().toString() }
         val summary = results.joinToString(" / ") { it.message }

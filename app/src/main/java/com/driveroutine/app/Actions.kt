@@ -84,6 +84,40 @@ object Actions {
             Result(true, "${a.musicApp} $msg")
         }
         ActionType.MUSIC_PAUSE -> Result(true, Music.pause(ctx))
+        ActionType.NAVIGATE -> {
+            if (a.lat.isNaN()) Result(false, "목적지가 없어요")
+            else {
+                val pkg = a.pkg.takeIf { Music.installed(ctx, it) } ?: Navi.installed(ctx).firstOrNull()?.pkg
+                if (pkg == null) Result(false, "길안내 앱이 없어요")
+                else {
+                    val how = openScreen(ctx, Navi.intent(ctx, pkg, a.lat, a.lng, a.text), fromForeground,
+                        "🧭 ${a.text}", "눌러서 길안내 시작", a.lockMode)
+                    Result(true, "길안내: ${a.text} ($how)")
+                }
+            }
+        }
+        ActionType.PARK -> {
+            val loc = PhoneState.location(ctx)
+            if (loc == null) Result(false, "주차 위치를 못 찾았어요 (위치 권한·GPS 확인)")
+            else {
+                val address = Geo.address(ctx, loc.latitude, loc.longitude) ?: ""
+                Parking.save(ctx, loc.latitude, loc.longitude, address)
+                notify(ctx, "🅿️ 주차 위치를 저장했어요", address.ifBlank { "눌러서 지도에서 보기" },
+                    Parking.get(ctx)?.let { Parking.mapIntent(it) })
+                Result(true, "주차 위치 저장" + if (address.isNotBlank()) " ($address)" else "")
+            }
+        }
+        ActionType.SPEAK -> {
+            val text = Briefing.compose(ctx, a)
+            if (text.isBlank()) Result(false, "읽어줄 내용이 없어요")
+            else if (Speech.say(ctx, text)) Result(true, "읽어줌: ${text.take(60)}")
+            else Result(false, "음성 읽기를 쓸 수 없어요 (TTS 엔진 확인)")
+        }
+        ActionType.WAIT -> Result(true, "")
+        ActionType.SLEEP_TIMER -> {
+            Later.sleepTimer(ctx, a.seconds)
+            Result(true, "💤 ${Action.durationLabel(a.seconds)} 뒤 음악 끄기 예약")
+        }
     }
 
     // ------------------------------------------------------------- restore

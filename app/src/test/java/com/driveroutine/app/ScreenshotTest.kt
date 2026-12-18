@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ScrollView
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -117,6 +118,26 @@ class ScreenshotTest {
             shoot(Robolectric.buildActivity(SettingsActivity::class.java).setup().get(), "$l-4-settings")
             shoot(Robolectric.buildActivity(CalendarActivity::class.java).setup().get(), "$l-6-calendar")
         }
+        L.set(ctx, L.KO)
+    }
+
+    /** The car routine with the new actions and conditions, and the parking card. */
+    @Test fun newFeatures() {
+        seed()
+        val ctx = RuntimeEnvironment.getApplication()
+        Parking.save(ctx, 37.5665, 126.978, "서울 중구 세종대로 110")
+        Store.save(ctx, Routine(0, "차에서 내리면", categoryId = 1, trigger = TriggerType.BT_DISCONNECT,
+            devices = mutableListOf(Device("AA:BB", "내 차")), skipHolidays = true, needHeadset = true, atPlace = true,
+            atName = "회사", atLat = 37.5, atLng = 127.0, confirm = true,
+            actions = mutableListOf(Action(ActionType.PARK), Action(ActionType.WAIT, seconds = 30),
+                Action(ActionType.SPEAK, text = "수고했어요"), Action(ActionType.SLEEP_TIMER, seconds = 1800),
+                Action(ActionType.NAVIGATE, text = "서울역", lat = 37.55, lng = 126.97, lockMode = "UNLOCK"))))
+        shoot(Robolectric.buildActivity(MainActivity::class.java).setup().get(), "12-main-parking")
+        val id = Store.routines(ctx).last().id
+        shoot(Robolectric.buildActivity(EditActivity::class.java, Intent(ctx, EditActivity::class.java).putExtra("id", id)).setup().get(), "13-edit-new")
+        assertTrue(Holidays.isHoliday(java.time.LocalDate.of(2026, 9, 25)))
+        L.set(ctx, L.EN)
+        shoot(Robolectric.buildActivity(EditActivity::class.java, Intent(ctx, EditActivity::class.java).putExtra("id", id)).setup().get(), "en-13-edit-new")
         L.set(ctx, L.KO)
     }
 

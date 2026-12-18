@@ -45,9 +45,9 @@ object Perms {
             "근처 기기(블루투스)", "블루투스 연결을 알아채려면 필요해요",
             has(a, Manifest.permission.BLUETOOTH_CONNECT), ask(Manifest.permission.BLUETOOTH_CONNECT))
 
-        if (triggers.any { it.isWifi || it.isPlace }) {
+        if (triggers.any { it.isWifi || it.isPlace } || ActionType.PARK in actions || active.any { it.atPlace }) {
             val fine = has(a, Manifest.permission.ACCESS_FINE_LOCATION)
-            out += Perm("위치", "와이파이 이름과 장소 도착을 알려면 필요해요", fine,
+            out += Perm("위치", "와이파이 이름, 장소, 주차 위치를 알려면 필요해요", fine,
                 ask(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             if (Build.VERSION.SDK_INT >= 29) out += Perm(
                 "위치: 항상 허용", "앱을 닫아도 동작하려면 '항상 허용'을 골라 주세요",
@@ -63,8 +63,8 @@ object Perms {
             "전화", "전화가 오고 끝나는 걸 알려면 필요해요 (번호는 읽지 않아요)",
             has(a, Manifest.permission.READ_PHONE_STATE), ask(Manifest.permission.READ_PHONE_STATE))
 
-        if (triggers.any { it.isCalendar }) out += Perm(
-            "캘린더", "일정 시작·끝 시각을 알려면 필요해요",
+        if (triggers.any { it.isCalendar } || active.any { r -> r.actions.any { it.type == ActionType.SPEAK && it.agenda } }) out += Perm(
+            "캘린더", "일정 시각을 알고 읽어주려면 필요해요",
             has(a, Manifest.permission.READ_CALENDAR), ask(Manifest.permission.READ_CALENDAR))
 
         if (TriggerType.APP_OPENED in triggers) out += Perm(
@@ -95,7 +95,8 @@ object Perms {
 
         val timed = setOf(TriggerType.TIME, TriggerType.INTERVAL, TriggerType.SUNRISE, TriggerType.SUNSET,
             TriggerType.CALENDAR_START, TriggerType.CALENDAR_END)
-        if (Build.VERSION.SDK_INT >= 31 && triggers.any { it in timed }) out += Perm(
+        if (Build.VERSION.SDK_INT >= 31 && (triggers.any { it in timed } || ActionType.WAIT in actions ||
+                ActionType.SLEEP_TIMER in actions)) out += Perm(
             "알람 및 리마인더", "정확한 시각에 실행하려면 필요해요",
             Scheduler.canExact(a), open(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg))
 

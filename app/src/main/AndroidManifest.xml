@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
@@ -35,6 +36,7 @@
         <package android:name="net.daum.android.map" />
         <package android:name="com.nhn.android.nmap" />
         <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.skt.tmap.ku" />
         <package android:name="com.google.android.apps.youtube.music" />
         <package android:name="com.iloen.melon" />
         <package android:name="com.ktmusic.geniemusic" />
@@ -51,6 +53,9 @@
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
 
@@ -104,6 +109,8 @@
             </intent-filter>
         </receiver>
         <receiver android:name=".AlarmReceiver" android:exported="false" />
+        <receiver android:name=".LaterReceiver" android:exported="false" />
+        <receiver android:name=".ConfirmReceiver" android:exported="false" />
         <receiver android:name=".GeofenceReceiver" android:exported="false" />
         <receiver android:name=".ActivityReceiver" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="true">

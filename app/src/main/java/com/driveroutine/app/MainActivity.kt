@@ -52,6 +52,7 @@ class MainActivity : BaseActivity() {
 
         header(routines)
         permissionsCard(routines)
+        parkingCard()
         updateCard()
         filterChips(routines, categories)
 
@@ -154,6 +155,7 @@ class MainActivity : BaseActivity() {
                         r.actions.take(3).forEach { a -> addView(miniChip(a.shortSummary(), c.color)) }
                         if (r.actions.size > 3) addView(miniChip("+${r.actions.size - 3}", c.color))
                         if (r.actions.isEmpty()) addView(miniChip("동작 없음", c.color))
+                        if (r.restsToday) addView(miniChip("💤 오늘 쉼", c.color), 0)
                     })
                 }, weight1())
                 addView(Switch(context).apply {
@@ -167,6 +169,62 @@ class MainActivity : BaseActivity() {
         }
         if (!r.enabled) card.alpha = 0.5f
         card.setOnClickListener { open(r.id) }
+        card.setOnLongClickListener { routineMenu(r); true }
+    }
+
+    /** Long press: rest today, run now, duplicate. */
+    private fun routineMenu(r: Routine) {
+        val items = listOf(
+            (if (r.restsToday) "💤 오늘 쉬기 취소" else "💤 오늘만 쉬기") to {
+                thread {
+                    Store.update(applicationContext, r.id) { it.skipDate = if (r.restsToday) "" else java.time.LocalDate.now().toString() }
+                    main.post { render() }
+                }
+            },
+            "▶ 지금 실행" to {
+                toast("실행 중…")
+                thread { val msg = Engine.run(applicationContext, r, fromForeground = true, record = true); main.post { toast(msg); render() } }
+            },
+            "⧉ 복제" to {
+                val copy = r.copy().apply { id = 0; name = name.ifBlank { trigger.label } + " (2)"; skipDate = ""; lastRunDate = "" }
+                thread { Store.save(applicationContext, copy); main.post { render() } }
+            },
+        )
+        Dlg(this).setTitle(r.name.ifBlank { r.trigger.label })
+            .setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }
+            .show()
+    }
+
+    /** Where the car was left, for two days after a "주차 위치 저장" action. */
+    private fun parkingCard() {
+        val p = Parking.get(this) ?: return
+        val ago = (System.currentTimeMillis() - p.time) / 60_000
+        if (ago > 48 * 60) return
+        card {
+            addView(row(
+                badge("🅿️", Charts.GOOD, 40),
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(label("주차 위치", 15f, bold = true))
+                    addView(hint((if (ago < 1) "방금 저장" else if (ago < 60) "${ago}분 전에 저장" else "${ago / 60}시간 전에 저장") +
+                        if (p.address.isNotBlank()) " · ${p.address}" else ""))
+                    layoutParams = weight1()
+                },
+                TextView(context).apply {
+                    text = "지도 ›"; textSize = 14f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    setPadding(dp(10), dp(8), dp(4), dp(8))
+                    setOnClickListener {
+                        try { startActivity(Parking.mapIntent(p)) } catch (e: Exception) { toast("지도 앱이 없어요") }
+                    }
+                },
+                TextView(context).apply {
+                    text = "✕"; textSize = 16f; setTextColor(subText)
+                    setPadding(dp(12), dp(8), dp(4), dp(8))
+                    setOnClickListener { Parking.clear(this@MainActivity); render() }
+                },
+            ))
+        }
     }
 
     private fun miniChip(text: String, color: Int) = TextView(this).apply {
