@@ -458,6 +458,9 @@ NFC를 켜 주세요|Please turn on NFC|请开启 NFC|NFC をオンにしてく�
 하루에 한 번만 실행|Run only once a day|每天只运行一次|1日1回だけ実行
 확인|OK|确定|OK
 📡  현재 위치를 찾는 중…|📡  Finding current location…|📡  正在查找当前位置…|📡  現在地を検索中…
+잠금 해제 상태 유지 중이라 화면에 열림|opened on screen (Extend Unlock is on)|已在屏幕上打开（保持解锁已开启）|画面に表示（ロック解除の延長中）
+💡 갤럭시 '잠금 해제 상태 유지'에 차 블루투스를 신뢰할 수 있는 기기로 등록하면, 차에서는 잠금이 바로 풀려 앱이 화면에 열리고 재생이 확실해져요  ›|💡 Add your car's Bluetooth as a trusted device in Galaxy 'Extend Unlock': in the car the phone stays unlocked, so the app opens on screen and plays reliably  ›|💡 在 Galaxy"保持解锁"中把车载蓝牙添加为受信任设备后，在车上会直接解锁，应用会在屏幕上打开并可靠播放  ›|💡 Galaxy の「ロック解除の延長」で車の Bluetooth を信頼できるデバイスに登録すると、車内ではすぐロックが解除され、アプリが画面に開いて確実に再生されます  ›
+잠금화면 → 잠금 해제 상태 유지 → 신뢰할 수 있는 기기|Lock screen → Extend Unlock → Trusted devices|锁定屏幕 → 保持解锁 → 受信任的设备|ロック画面 → ロック解除の延長 → 信頼できるデバイス
 켜진 루틴 |Active routines |已开启例程 |オンのルーティン 
 월|M|一|月
 화|T|二|火

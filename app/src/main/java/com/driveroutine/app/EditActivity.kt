@@ -671,6 +671,14 @@ class EditActivity : BaseActivity() {
             addView(hint(if (a.lockMode == "AUDIO")
                 "화면은 잠긴 채로 앱을 뒤에서 열고 재생을 눌러요. 블루투스로 소리만 들을 때 좋아요 (백그라운드 재생: 유튜브 프리미엄)."
             else "화면을 켜고 잠금 해제를 요청한 뒤 앱을 열어요."))
+            addView(hint("💡 갤럭시 '잠금 해제 상태 유지'에 차 블루투스를 신뢰할 수 있는 기기로 등록하면, 차에서는 잠금이 바로 풀려 앱이 화면에 열리고 재생이 확실해져요  ›").apply {
+                setPadding(0, dp(6), 0, dp(4))
+                setOnClickListener {
+                    try { startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)) }
+                    catch (e: Exception) { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) }
+                    toast("잠금화면 → 잠금 해제 상태 유지 → 신뢰할 수 있는 기기")
+                }
+            })
         }
     }
 

@@ -185,7 +185,17 @@ object Actions {
             notify(ctx, title, text, intent)
             return "알림으로 보냄 · '다른 앱 위에 표시'를 허용하면 바로 열려요"
         }
-        val locked = ctx.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
+        val km = ctx.getSystemService(android.app.KeyguardManager::class.java)
+        val locked = km.isKeyguardLocked
+        if (locked && !km.isDeviceLocked) {
+            // Lock screen without a PIN, e.g. Samsung "Extend Unlock" with the car as a trusted device:
+            // swipe it away and open the app on screen, where YouTube starts playing normally.
+            ctx.startActivity(Intent(ctx, OpenActivity::class.java)
+                .putExtra(OpenActivity.EXTRA_TARGET, intent)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+            if (playPkg != null) try { Thread.sleep(2500) } catch (e: InterruptedException) {}
+            return "잠금 해제 상태 유지 중이라 화면에 열림" + played()
+        }
         if (locked && lockMode == "AUDIO") {
             // Opened behind the lock screen; with background play (e.g. Premium) the sound goes on.
             start(intent)
