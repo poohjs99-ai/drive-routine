@@ -42,10 +42,10 @@ class RunActivity : Activity() {
         val id = intent.getIntExtra("id", -1)
         val name = Store.routine(this, id)?.name
         if (name == null) {
-            Toast.makeText(this, "삭제된 루틴이에요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, L.t(this, "삭제된 루틴이에요"), Toast.LENGTH_SHORT).show()
             return finish()
         }
-        Toast.makeText(this, "「$name」 실행", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, L.t(this, "「$name」 실행"), Toast.LENGTH_SHORT).show()
         thread {
             Engine.fire(this, Event.Routine(id, TriggerType.SHORTCUT), fromForeground = true)
             runOnUiThread { finish() }

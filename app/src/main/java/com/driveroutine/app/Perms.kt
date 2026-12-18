@@ -106,7 +106,7 @@ object Perms {
         out += Perm("배터리 최적화 제외", "절전 때문에 루틴이 멈추지 않게 해줘요",
             a.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(a.packageName),
             {
-                android.widget.Toast.makeText(a, "목록에서 '나만의 루틴'을 찾아 '최적화 안 함'으로 바꿔 주세요", android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(a, L.t(a, "목록에서 '나만의 루틴'을 찾아 '최적화 안 함'으로 바꿔 주세요"), android.widget.Toast.LENGTH_LONG).show()
                 a.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             })
         return out

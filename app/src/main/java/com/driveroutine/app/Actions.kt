@@ -207,9 +207,9 @@ object Actions {
 
     fun ensureChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL_ROUTINE, "루틴 실행", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_ROUTINE, L.t(ctx, "루틴 실행"), NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(
-            NotificationChannel(MonitorService.CHANNEL, "백그라운드 감시", NotificationManager.IMPORTANCE_MIN)
+            NotificationChannel(MonitorService.CHANNEL, L.t(ctx, "백그라운드 감시"), NotificationManager.IMPORTANCE_MIN)
         )
     }
 
@@ -218,9 +218,9 @@ object Actions {
         val id = fixedId ?: notifId.incrementAndGet()
         val b = Notification.Builder(ctx, CHANNEL_ROUTINE)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentTitle(L.t(ctx, title))
+            .setContentText(L.t(ctx, text))
+            .setStyle(Notification.BigTextStyle().bigText(L.t(ctx, text)))
             .setAutoCancel(true)
         if (intent != null) {
             b.setContentIntent(

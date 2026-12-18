@@ -129,7 +129,7 @@ class CategoryActivity : BaseActivity() {
         })
         refreshColor()
 
-        val dialog = AlertDialog.Builder(this)
+        val dialog = Dlg(this)
             .setTitle(if (isNew) "새 카테고리" else "카테고리 수정")
             .setView(android.widget.ScrollView(this).apply { addView(content) })
             .setPositiveButton("저장", null)
@@ -147,7 +147,7 @@ class CategoryActivity : BaseActivity() {
     }
 
     private fun confirmDelete(c: Category) {
-        AlertDialog.Builder(this)
+        Dlg(this)
             .setMessage("「${c.name}」 카테고리를 삭제할까요?\n안에 있던 루틴은 지워지지 않고 '미분류'로 옮겨져요.")
             .setPositiveButton("삭제") { _, _ -> Store.deleteCategory(this, c.id); render() }
             .setNegativeButton("취소", null)

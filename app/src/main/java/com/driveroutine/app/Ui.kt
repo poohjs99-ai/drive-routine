@@ -65,8 +65,12 @@ abstract class BaseActivity : Activity() {
     private lateinit var drawer: LinearLayout
     private var drawerOpen = false
 
+    private var langAtCreate = L.KO
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        L.refreshUserText(this)
+        langAtCreate = L.lang
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(4), dp(16), dp(40))
@@ -109,6 +113,14 @@ abstract class BaseActivity : Activity() {
             addView(scrim)
             addView(drawer, FrameLayout.LayoutParams(dp(290), MATCH_PARENT, Gravity.START))
         })
+        L.watch(window.decorView)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        L.refreshUserText(this)
+        // The language was changed on another screen.
+        if (L.lang != langAtCreate) recreate()
     }
 
     /** Puts a small button on the right of the top bar. */
@@ -357,5 +369,5 @@ abstract class BaseActivity : Activity() {
     protected fun weight1() = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
 
     protected fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    protected fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
+    protected fun toast(t: String) = Toast.makeText(this, L.t(t), Toast.LENGTH_SHORT).show()
 }

@@ -59,7 +59,7 @@ class CalendarActivity : BaseActivity() {
             addView(LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(arrow("‹") { month = month.minusMonths(1); render() })
-                addView(label("${month.year}년 ${month.monthValue}월", 18f, bold = true).apply { gravity = Gravity.CENTER },
+                addView(label(if (L.on) month.format(DateTimeFormatter.ofPattern(if (L.en) "MMMM yyyy" else "yyyy年M月", L.locale)) else "${month.year}년 ${month.monthValue}월", 18f, bold = true).apply { gravity = Gravity.CENTER },
                     weight1())
                 addView(arrow("›") { month = month.plusMonths(1); render() })
             })
@@ -98,7 +98,7 @@ class CalendarActivity : BaseActivity() {
         // the chosen day
         val list = byDay[selected].orEmpty().sortedByDescending { it.time }
         card {
-            addView(title(selected.format(DateTimeFormatter.ofPattern("M월 d일 (E)", java.util.Locale.KOREAN))))
+            addView(title(selected.format(DateTimeFormatter.ofPattern(when (L.lang) { L.EN -> "EEE, MMM d"; L.KO -> "M월 d일 (E)"; else -> "M月d日 (E)" }, L.locale))))
             if (list.isEmpty()) addView(hint("이 날은 실행된 루틴이 없어요."))
             list.forEach { r ->
                 addView(LinearLayout(context).apply {

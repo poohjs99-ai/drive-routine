@@ -84,7 +84,7 @@ class StatsActivity : BaseActivity() {
                     val d = from.plusDays(i.toLong())
                     val list = byDay[d].orEmpty()
                     ColumnChart.Column(
-                        if (days == 7) d.format(DateTimeFormatter.ofPattern("E", java.util.Locale.KOREAN)) else "${d.monthValue}/${d.dayOfMonth}",
+                        if (days == 7) d.format(DateTimeFormatter.ofPattern("E", L.locale)) else "${d.monthValue}/${d.dayOfMonth}",
                         listOf(list.count { it.status == RunStatus.RUN }, list.count { it.status == RunStatus.SKIP },
                             list.count { it.status == RunStatus.FAIL }),
                     )
@@ -103,7 +103,7 @@ class StatsActivity : BaseActivity() {
                 surface = cardColor
                 colors = listOf(Charts.GOOD)
                 labelEvery = 6
-                columns = (0 until 24).map { h -> ColumnChart.Column("${h}시", listOf(byHour[h])) }
+                columns = (0 until 24).map { h -> ColumnChart.Column(when (L.lang) { L.EN -> "$h"; L.ZH -> "${h}时"; L.JA -> "${h}時"; else -> "${h}시" }, listOf(byHour[h])) }
             }, block(top = 8))
         }
 

@@ -24,6 +24,7 @@ class ScreenshotTest {
 
     private fun seed() {
         val ctx = RuntimeEnvironment.getApplication()
+        L.set(ctx, L.KO)
         Store.categories(ctx)
         Store.save(ctx, Routine(0, "출근길 유튜브", categoryId = 1, trigger = TriggerType.BT_CONNECT,
             devices = mutableListOf(Device("AA:BB", "내 차")), timeLimit = true, days = mutableSetOf(1, 2, 3, 4, 5),
@@ -58,6 +59,7 @@ class ScreenshotTest {
     /** Draws the top bar and the whole scrolled page below it, or just the screen when [drawer] is open. */
     private fun shoot(activity: Activity, name: String, drawer: Boolean = false, screen: Boolean = drawer) {
         val frame = activity.window.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
+        L.walk(frame)
         val w = activity.resources.displayMetrics.widthPixels
         val bmp: Bitmap
         if (screen) {
@@ -90,6 +92,32 @@ class ScreenshotTest {
         }
         File("build/screens").mkdirs()
         File("build/screens/$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** The main screens in English, with Korean routine names left as typed. */
+    @Test fun english() {
+        seed()
+        val ctx = RuntimeEnvironment.getApplication()
+        L.set(ctx, L.EN)
+        L.refreshUserText(ctx)
+        shoot(Robolectric.buildActivity(MainActivity::class.java).setup().get(), "en-1-main")
+        shoot(Robolectric.buildActivity(MainActivity::class.java).setup().get(), "en-2-menu", drawer = true)
+        val id = Store.routines(ctx)[0].id
+        shoot(Robolectric.buildActivity(EditActivity::class.java, Intent(ctx, EditActivity::class.java).putExtra("id", id)).setup().get(), "en-3-edit")
+        shoot(Robolectric.buildActivity(SettingsActivity::class.java).setup().get(), "en-4-settings")
+        shoot(Robolectric.buildActivity(StatsActivity::class.java).setup().get(), "en-5-stats")
+        shoot(Robolectric.buildActivity(CalendarActivity::class.java).setup().get(), "en-6-calendar")
+        shoot(Robolectric.buildActivity(LogActivity::class.java).setup().get(), "en-7-log")
+        shoot(Robolectric.buildActivity(CategoryActivity::class.java).setup().get(), "en-8-categories")
+        for (l in listOf(L.ZH, L.JA)) {
+            L.set(ctx, l)
+            L.refreshUserText(ctx)
+            shoot(Robolectric.buildActivity(MainActivity::class.java).setup().get(), "$l-1-main")
+            shoot(Robolectric.buildActivity(EditActivity::class.java, Intent(ctx, EditActivity::class.java).putExtra("id", id)).setup().get(), "$l-3-edit")
+            shoot(Robolectric.buildActivity(SettingsActivity::class.java).setup().get(), "$l-4-settings")
+            shoot(Robolectric.buildActivity(CalendarActivity::class.java).setup().get(), "$l-6-calendar")
+        }
+        L.set(ctx, L.KO)
     }
 
     @Test fun main() {

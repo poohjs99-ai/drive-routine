@@ -32,6 +32,21 @@ class SettingsActivity : BaseActivity() {
         root.removeAllViews()
         val perms = Perms.list(this, Store.routines(this))
         card {
+            addView(title("언어"))
+            val current = L.choice(this@SettingsActivity)
+            val chips = L.choices.map { (code, name) ->
+                chip(name, code == current) {
+                    if (code == current) return@chip
+                    L.set(this@SettingsActivity, code)
+                    Actions.ensureChannels(this@SettingsActivity)
+                    recreate()
+                }
+            }
+            // "Follow system" on its own line, the four languages below it.
+            addView(row(chips[0]), block(top = 4))
+            addView(row(*chips.drop(1).toTypedArray()), block(top = 8))
+        }
+        card {
             addView(title("권한"))
             addView(hint("지금 켜 둔 루틴에 필요한 것만 보여줘요."))
             perms.forEach { p ->
@@ -74,7 +89,7 @@ class SettingsActivity : BaseActivity() {
             addView(title("데이터"))
             addView(hint("루틴과 기록은 이 휴대폰에만 저장되고 어디로도 보내지 않아요."))
             addView(button("실행 이력 지우기 (캘린더·통계)", danger = true) {
-                AlertDialog.Builder(this@SettingsActivity)
+                Dlg(this@SettingsActivity)
                     .setMessage("캘린더와 통계에 쓰이는 실행 이력을 모두 지울까요?")
                     .setPositiveButton("지우기") { _, _ -> History.clear(this@SettingsActivity); toast("지웠어요") }
                     .setNegativeButton("취소", null).show()
@@ -96,7 +111,7 @@ class SettingsActivity : BaseActivity() {
             }
             LOAD -> {
                 val text = try { contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() } } catch (e: Exception) { "" }
-                AlertDialog.Builder(this)
+                Dlg(this)
                     .setMessage("지금 있는 루틴과 카테고리를 백업 파일 내용으로 바꿀까요?")
                     .setPositiveButton("되살리기") { _, _ ->
                         thread {
@@ -118,7 +133,7 @@ class SettingsActivity : BaseActivity() {
             val r = try { Updater.check() } catch (e: Exception) { null }
             main.post {
                 if (r == null) toast("최신 버전이에요")
-                else AlertDialog.Builder(this)
+                else Dlg(this)
                     .setTitle("새 버전 1.${r.versionCode}")
                     .setMessage(r.notes.take(500).ifBlank { "새 버전이 있어요." })
                     .setPositiveButton("내려받기") { _, _ -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.apkUrl))) }

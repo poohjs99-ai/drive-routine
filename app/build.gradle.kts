@@ -58,7 +58,10 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { t -> System.getenv("I18N_FRAGS")?.let { t.systemProperty("i18n.frags", it) } }
+    }
 }
 
 dependencies {

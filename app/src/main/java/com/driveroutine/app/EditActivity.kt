@@ -181,7 +181,7 @@ class EditActivity : BaseActivity() {
     /** Trigger list grouped under headings, in one scrolling dialog. */
     private fun pickTrigger() {
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(8)) }
-        val dialog = AlertDialog.Builder(this).setTitle("트리거 선택")
+        val dialog = Dlg(this).setTitle("트리거 선택")
             .setView(android.widget.ScrollView(this).apply { addView(list) })
             .setNegativeButton("닫기", null).create()
         TriggerGroup.values().forEach { g ->
@@ -266,7 +266,7 @@ class EditActivity : BaseActivity() {
     private fun offerBackgroundLocation() {
         if (Build.VERSION.SDK_INT < 29 ||
             checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED) return
-        AlertDialog.Builder(this)
+        Dlg(this)
             .setTitle("위치를 '항상 허용'으로 바꿔 주세요")
             .setMessage("앱을 닫아 두어도 장소에 도착·출발하는 걸 알려면 필요해요.\n\n다음 화면에서 '항상 허용'을 골라 주세요.")
             .setPositiveButton("설정하기") { _, _ -> requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 13) }
@@ -274,7 +274,7 @@ class EditActivity : BaseActivity() {
     }
 
     private fun askToOpen(title: String, msg: String, intent: Intent) {
-        AlertDialog.Builder(this).setTitle(title).setMessage(msg)
+        Dlg(this).setTitle(title).setMessage(msg)
             .setPositiveButton("설정 열기") { _, _ -> startActivity(intent) }
             .setNegativeButton("취소", null).show()
     }
@@ -298,7 +298,7 @@ class EditActivity : BaseActivity() {
             0 -> startActivity(Intent(Intent.ACTION_VIEW,
                 android.net.Uri.parse("https://www.openstreetmap.org/?mlat=${r.lat}&mlon=${r.lng}#map=17/${r.lat}/${r.lng}")))
             1 -> startActivity(apps[0].second)
-            else -> AlertDialog.Builder(this).setTitle("어느 지도로 볼까요?")
+            else -> Dlg(this).setTitle("어느 지도로 볼까요?")
                 .setItems(apps.map { it.first }.toTypedArray()) { _, i -> startActivity(apps[i].second) }.show()
         }
     }
@@ -368,7 +368,7 @@ class EditActivity : BaseActivity() {
             isSingleLine = true
             setPadding(dp(20), dp(16), dp(20), dp(16))
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = Dlg(this)
             .setTitle("장소 검색")
             .setMessage("예: 천안시청 · 서울 중구 세종대로 110 · 구글/네이버/카카오 지도에서 '공유 → 링크 복사'한 주소")
             .setView(input)
@@ -387,7 +387,7 @@ class EditActivity : BaseActivity() {
                         when (spots.size) {
                             0 -> toast("찾지 못했어요. 주소를 더 자세히 쓰거나 지도 앱의 공유 링크를 붙여넣어 주세요")
                             1 -> { setPlace(spots[0].lat, spots[0].lng, spots[0].label); lastAccuracy = null }
-                            else -> AlertDialog.Builder(this).setTitle("어느 곳인가요?")
+                            else -> Dlg(this).setTitle("어느 곳인가요?")
                                 .setItems(spots.map { it.label }.toTypedArray()) { _, i ->
                                     lastAccuracy = null
                                     setPlace(spots[i].lat, spots[i].lng, spots[i].label)
@@ -492,7 +492,7 @@ class EditActivity : BaseActivity() {
         if (bonded.isEmpty()) return toast("페어링된 기기가 없어요. 먼저 기기와 연결해 주세요.")
         val chosen = r.devices.map { it.address }.toSet()
         val checked = BooleanArray(bonded.size) { bonded[it].address in chosen }
-        AlertDialog.Builder(this)
+        Dlg(this)
             .setTitle("블루투스 기기 선택")
             .setMultiChoiceItems(bonded.map { it.name }.toTypedArray(), checked) { _, i, on -> checked[i] = on }
             .setPositiveButton("확인") { _, _ ->
@@ -586,7 +586,7 @@ class EditActivity : BaseActivity() {
         r.actions.forEachIndexed { i, a -> actionBox(this, i, a) }
         addView(button("+ 동작 추가") {
             val types = ActionType.values()
-            AlertDialog.Builder(this@EditActivity)
+            Dlg(this@EditActivity)
                 .setTitle("동작 선택")
                 .setItems(types.map { "${it.emoji}  ${it.label}" }.toTypedArray()) { _, i ->
                     val a = Action(types[i])
@@ -718,7 +718,7 @@ class EditActivity : BaseActivity() {
     private fun pickMusicApp(a: Action) {
         val apps = Music.APPS.sortedBy { !Music.installed(this, it.pkg) }
         val names = apps.map { if (Music.installed(this, it.pkg)) "✓  ${it.label}" else "     ${it.label}  (설치 안 됨)" } + "기타 앱 고르기…"
-        AlertDialog.Builder(this).setTitle("음악 앱")
+        Dlg(this).setTitle("음악 앱")
             .setItems(names.toTypedArray()) { _, i ->
                 if (i == apps.size) pickApp(allowAny = false) { pkg, label -> a.pkg = pkg; a.appLabel = label; render() }
                 else { a.pkg = apps[i].pkg; a.appLabel = apps[i].label; a.url = ""; a.text = ""; render() }
@@ -760,7 +760,7 @@ class EditActivity : BaseActivity() {
                 .sortedBy { it.second }
             val choices = (if (allowAny) listOf("" to "모든 앱") else emptyList()) + apps
             main.post {
-                AlertDialog.Builder(this)
+                Dlg(this)
                     .setTitle("앱 선택")
                     .setItems(choices.map { it.second }.toTypedArray()) { _, i -> onPick(choices[i].first, choices[i].second) }
                     .show()
@@ -804,7 +804,7 @@ class EditActivity : BaseActivity() {
     }
 
     private fun delete() {
-        AlertDialog.Builder(this)
+        Dlg(this)
             .setMessage("「${r.name}」 루틴을 삭제할까요?")
             .setPositiveButton("삭제") { _, _ ->
                 val id = r.id
