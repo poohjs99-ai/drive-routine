@@ -163,4 +163,16 @@ AAB를 올리면 Console이 권한마다 설명을 요구해요. 아래를 붙�
 2. 내부 테스트 → 새 버전 만들기 → AAB 올리기 → 출시
 3. 휴대폰 Play 스토어가 알아서 업데이트해요.
 
-(원하면 나중에 이 과정도 GitHub Actions로 자동 업로드되게 바꿀 수 있어요. 서비스 계정 키가 필요해요.)
+## 자동 업로드 설정 (한 번만)
+
+GitHub 저장소 Secrets에 `PLAY_SERVICE_ACCOUNT_JSON`이 있으면, main에 푸시할 때마다 AAB가 내부 테스트에 자동으로 올라가요.
+
+1. https://console.cloud.google.com 에서 프로젝트 만들기 (이름 예: my-routine)
+2. **API 및 서비스 → 라이브러리**에서 **Google Play Android Developer API** 검색 → 사용
+3. **IAM 및 관리자 → 서비스 계정 → 서비스 계정 만들기** (이름 예: play-upload) → 역할은 비워 두고 완료
+4. 만든 서비스 계정 → **키 → 키 추가 → 새 키 만들기 → JSON** → 파일이 내려받아져요 (안전하게 보관)
+5. Play Console **홈 → 사용자 및 권한 → 신규 사용자 초대** → 서비스 계정 이메일(…@….iam.gserviceaccount.com) 입력
+   → **앱 권한**에서 '나만의 루틴' 추가 → **출시** 관련 권한(테스트 트랙에 앱 출시, 버전 관리) 체크 → 초대
+6. GitHub 저장소 **Settings → Secrets and variables → Actions → New repository secret**
+   - Name: `PLAY_SERVICE_ACCOUNT_JSON`
+   - Secret: 4번 JSON 파일 내용 전체를 붙여넣기
