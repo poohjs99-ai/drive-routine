@@ -34,13 +34,22 @@ class Category(var id: Int, var name: String, var emoji: String, var color: Int)
     }
 }
 
-enum class TriggerGroup(val label: String) {
-    CONNECT("연결"),
-    PLACE("장소·움직임"),
-    TIME("시간"),
-    PHONE("휴대폰 상태"),
-    APPS("앱·소통"),
-    MANUAL("직접 실행"),
+enum class TriggerGroup(val label: String, val emoji: String, val desc: String) {
+    CONNECT("연결", "🔗", "블루투스·와이파이·이어폰이 연결되거나 끊길 때"),
+    PLACE("장소·움직임", "📍", "장소 도착·출발, 운전·걷기, 흔들기·뒤집기"),
+    TIME("시간", "⏰", "정한 시각, 반복, 일출·일몰, 캘린더 일정"),
+    PHONE("휴대폰 상태", "📱", "충전, 배터리, 화면, 잠금, 비행기·방해 금지"),
+    APPS("앱·소통", "💬", "앱을 열 때, 알림·전화가 올 때"),
+    MANUAL("직접 실행", "👆", "홈 화면 버튼, NFC 태그"),
+}
+
+enum class ActionGroup(val label: String, val emoji: String, val desc: String) {
+    MEDIA("미디어", "🎬", "유튜브·음악 재생, 일시정지, 슬립 타이머"),
+    SOUND("소리", "🔊", "소리 모드, 미디어 볼륨"),
+    CAR("차·이동", "🚗", "길안내, 주차 위치 저장"),
+    TELL("알림·음성", "💬", "알림 띄우기, 날씨·일정 읽어주기"),
+    APPS("앱·링크", "📱", "앱 실행, 링크 열기"),
+    FLOW("흐름", "⏳", "잠깐 기다렸다가 이어서 실행"),
 }
 
 enum class TriggerType(val label: String, val emoji: String, val group: TriggerGroup) {
@@ -141,20 +150,20 @@ val ACTIVITIES = linkedMapOf(
     "STILL" to "🧍 가만히 있기",
 )
 
-enum class ActionType(val label: String, val emoji: String) {
-    YOUTUBE_TODAY("유튜브 오늘 영상 재생", "▶️"),
-    LAUNCH_APP("앱 실행", "📱"),
-    OPEN_URL("링크 열기", "🔗"),
-    SOUND_MODE("소리 모드 바꾸기", "🔔"),
-    MEDIA_VOLUME("미디어 볼륨 맞추기", "🔊"),
-    NOTIFY("알림 띄우기", "💬"),
-    MUSIC("음악 재생", "🎵"),
-    MUSIC_PAUSE("음악 일시정지", "⏸️"),
-    NAVIGATE("길안내 시작", "🧭"),
-    PARK("주차 위치 저장", "🅿️"),
-    SPEAK("음성으로 읽어주기", "🗣️"),
-    WAIT("잠깐 기다리기", "⏳"),
-    SLEEP_TIMER("슬립 타이머", "💤");
+enum class ActionType(val label: String, val emoji: String, val group: ActionGroup, val desc: String) {
+    YOUTUBE_TODAY("유튜브 오늘 영상 재생", "▶️", ActionGroup.MEDIA, "고른 채널에 오늘 올라온 영상을 틀어요"),
+    LAUNCH_APP("앱 실행", "📱", ActionGroup.APPS, "원하는 앱을 열어요"),
+    OPEN_URL("링크 열기", "🔗", ActionGroup.APPS, "웹페이지·재생목록·지도 링크를 열어요"),
+    SOUND_MODE("소리 모드 바꾸기", "🔔", ActionGroup.SOUND, "소리·진동·무음으로 바꿔요"),
+    MEDIA_VOLUME("미디어 볼륨 맞추기", "🔊", ActionGroup.SOUND, "음악·영상 볼륨을 맞춰요"),
+    NOTIFY("알림 띄우기", "💬", ActionGroup.TELL, "원하는 문구로 알림을 띄워요"),
+    MUSIC("음악 재생", "🎵", ActionGroup.MEDIA, "최근 곡·플레이리스트·검색어로 음악을 틀어요"),
+    MUSIC_PAUSE("음악 일시정지", "⏸️", ActionGroup.MEDIA, "재생 중인 음악·영상을 멈춰요"),
+    NAVIGATE("길안내 시작", "🧭", ActionGroup.CAR, "카카오맵·네이버·티맵으로 목적지를 안내해요"),
+    PARK("주차 위치 저장", "🅿️", ActionGroup.CAR, "지금 위치를 주차 위치로 저장해요"),
+    SPEAK("음성으로 읽어주기", "🗣️", ActionGroup.TELL, "인사말·날씨·일정을 소리로 읽어줘요"),
+    WAIT("잠깐 기다리기", "⏳", ActionGroup.FLOW, "기다렸다가 다음 동작을 실행해요"),
+    SLEEP_TIMER("슬립 타이머", "💤", ActionGroup.MEDIA, "정한 시간 뒤 음악을 꺼요");
 
     val opensScreen get() = this == YOUTUBE_TODAY || this == LAUNCH_APP || this == OPEN_URL || this == MUSIC || this == NAVIGATE
 }

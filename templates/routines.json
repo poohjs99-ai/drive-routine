@@ -1,0 +1,532 @@
+{
+ "version": 1,
+ "groups": [
+  {
+   "id": "car",
+   "emoji": "🚗",
+   "title": {
+    "ko": "운전·이동",
+    "en": "Driving",
+    "zh": "驾驶·出行",
+    "ja": "運転・移動"
+   },
+   "items": [
+    {
+     "id": "car-youtube",
+     "emoji": "▶️",
+     "title": {
+      "ko": "차에 타면 유튜브 오늘 영상",
+      "en": "YouTube's new video when you get in the car",
+      "zh": "上车播放 YouTube 今日视频",
+      "ja": "車に乗ったら YouTube の今日の動画"
+     },
+     "desc": {
+      "ko": "차 블루투스가 연결되면 좋아하는 채널의 오늘 영상을 틀어요",
+      "en": "When the car's Bluetooth connects, plays today's video from your channel",
+      "zh": "连接车载蓝牙后播放喜欢频道的今日视频",
+      "ja": "車の Bluetooth に接続すると好きなチャンネルの今日の動画を再生"
+     },
+     "routine": {
+      "id": 0,
+      "trigger": "BT_CONNECT",
+      "actions": [
+       {
+        "type": "YOUTUBE_TODAY"
+       },
+       {
+        "type": "MEDIA_VOLUME",
+        "volume": 60
+       }
+      ],
+      "categoryId": 1,
+      "timeLimit": true,
+      "start": 420,
+      "end": 540,
+      "days": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "oncePerDay": true
+     }
+    },
+    {
+     "id": "car-park",
+     "emoji": "🅿️",
+     "title": {
+      "ko": "차에서 내리면 주차 위치 저장",
+      "en": "Save the parking spot when you leave the car",
+      "zh": "下车时保存停车位置",
+      "ja": "車を降りたら駐車位置を保存"
+     },
+     "desc": {
+      "ko": "차 블루투스가 끊기면 그 자리를 저장해 두고 지도에서 찾아 줘요",
+      "en": "When the car disconnects, saves the spot so you can find it on a map",
+      "zh": "车载蓝牙断开时保存位置，可在地图上查看",
+      "ja": "車の Bluetooth が切れたら場所を保存し地図で探せます"
+     },
+     "routine": {
+      "id": 0,
+      "trigger": "BT_DISCONNECT",
+      "actions": [
+       {
+        "type": "PARK"
+       }
+      ],
+      "categoryId": 1
+     }
+    },
+    {
+     "id": "car-nav",
+     "emoji": "🧭",
+     "title": {
+      "ko": "출근길 차에 타면 길안내",
+      "en": "Directions to work when you get in the car",
+      "zh": "上班路上上车即导航",
+      "ja": "出勤時、車に乗ったらナビ"
+     },
+     "desc": {
+      "ko": "평일 아침 차에 타면 회사까지 길안내를 시작해요",
+      "en": "On weekday mornings, starts directions to work when you get in the car",
+      "zh": "工作日早上上车后开始导航到公司",
+      "ja": "平日の朝、車に乗ると会社までのナビを開始"
+     },
+     "routine": {
+      "id": 0,
+      "trigger": "BT_CONNECT",
+      "actions": [
+       {
+        "type": "NAVIGATE",
+        "lockMode": "UNLOCK"
+       }
+      ],
+      "categoryId": 1,
+      "timeLimit": true,
+      "start": 420,
+      "end": 600,
+      "days": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "skipHolidays": true
+     }
+    },
+    {
+     "id": "car-music",
+     "emoji": "🎵",
+     "title": {
+      "ko": "차에 타면 듣던 음악 이어 듣기",
+      "en": "Resume your music in the car",
+      "zh": "上车继续播放音乐",
+      "ja": "車に乗ったら音楽の続きを再生"
+     },
+     "desc": {
+      "ko": "차 블루투스가 연결되면 음악 앱에서 마지막 곡을 이어서 틀어요",
+      "en": "Resumes the last song in your music app when the car connects",
+      "zh": "连接车载蓝牙后继续播放上次的歌曲",
+      "ja": "車の Bluetooth に接続すると最後の曲の続きを再生"
+     },
+     "routine": {
+      "id": 0,
+      "trigger": "BT_CONNECT",
+      "actions": [
+       {
+        "type": "MUSIC",
+        "musicMode": "RESUME"
+       }
+      ],
+      "categoryId": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": "morning",
+   "emoji": "☀️",
+   "title": {
+    "ko": "아침·출근",
+    "en": "Morning & work",
+    "zh": "早晨·上班",
+    "ja": "朝・出勤"
+   },
+   "items": [
+    {
+     "id": "brief",
+     "emoji": "🗣️",
+     "title": {
+      "ko": "아침 브리핑",
+      "en": "Morning briefing",
+      "zh": "早间播报",
+      "ja": "朝のブリーフィング"
+     },
+     "desc": {
+      "ko": "평일 7시에 날씨와 오늘 일정을 읽어 줘요 (공휴일 제외)",
+      "en": "Reads the weather and today's events at 7:00 on weekdays (not holidays)",
+      "zh": "工作日 7 点朗读天气和今日日程（节假日除外）",
+      "ja": "平日7時に天気と今日の予定を読み上げ（祝日を除く）"
+     },
+     "routine": {
+      "id": 0,
+      "trigger": "TIME",
+      "actions": [
+       {
+        "type": "SPEAK",
+        "text": {
+         "ko": "좋은 아침이에요.",
+         "en": "Good morning.",
+         "zh": "早上好。",
+         "ja": "おはようございます。"
+        },
+        "weather": true,
+        "agenda": true
+       }
+      ],
+      "categoryId": 2,
+      "atMinute": 420,
+      "days": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "skipHolidays": true
+     }
+    },
+    {
+     "id": "office-vibrate",
+     "emoji": "📳",
+     "title": {
+      "ko": "회사 도착하면 진동",
+      "en": "Vibrate at the office",
+      "zh": "到公司后振动",
+      "ja": "会社に着いたらバイブ"
+     },
+     "desc": {
+      "ko": "회사에 도착하면 진동으로, 떠나면 원래대로 돌려요",
+      "en": "Switches to vibrate at the office and back when you leave",
+      "zh": "到达公司切换为振动，离开时恢复",
+      "ja": "会社に着くとバイブに、離れると元に戻します"
+     },
+     "routine": {
+      "id": 0,
+      "trigger": "PLACE_ENTER",
+      "actions": [
+       {
+        "type": "SOUND_MODE",
+        "ringerMode": 1
+       }
+      ],
+      "categoryId": 2,
+      "placeName": {
+       "ko": "회사",
+       "en": "Office",
+       "zh": "公司",
+       "ja": "会社"
+      },
+      "restoreOnEnd": true
+     }
+    },
+    {
+     "id": "meeting-silent",
+     "emoji": "🤫",
+     "title": {
+      "ko": "회의 중에는 무음",
+      "en": "Silent during meetings",
+      "zh": "开会时静音",
+      "ja": "会議中はサイレント"
+     },
+     "desc": {
+      "ko": "캘린더에 '회의'가 들어간 일정이 시작되면 무음, 끝나면 원래대로",
+      "en": "Silent when an event with 'meeting' starts, back to normal when it ends",
+      "zh": "日历中含“会议”的日程开始时静音，结束后恢复",
+      "ja": "「会議」を含む予定が始まるとサイレント、終わると元に戻す"
+     },
+     "routine": {
+      "id": 0,
+      "trigger": "CALENDAR_START",
+      "actions": [
+       {
+        "type": "SOUND_MODE",
+        "ringerMode": 0
+       }
+      ],
+      "categoryId": 2,
+      "keyword": {
+       "ko": "회의",
+       "en": "meeting",
+       "zh": "会议",
+       "ja": "会議"
+      },
+      "restoreOnEnd": true
+     }
+    },
+    {
+     "id": "rain",
+     "emoji": "☔",
+     "title": {
+      "ko": "비 오는 날 우산 알림",
+      "en": "Umbrella reminder on rainy days",
+      "zh": "下雨天提醒带伞",
+      "ja": "雨の日の傘リマインダー"
+     },
+     "desc": {
+      "ko": "아침 7시 30분에 날씨를 읽어 주고, 비 소식이 있으면 우산을 챙기라고 알려요",
+      "en": "At 7:30 reads the weather and reminds you to take an umbrella if rain is coming",
+      "zh": "早上 7:30 朗读天气，有雨时提醒带伞",
+      "ja": "朝7時30分に天気を読み上げ、雨なら傘を持つよう知らせます"
+     },
+     "routine": {
+      "id": 0,
+      "trigger": "TIME",
+      "actions": [
+       {
+        "type": "SPEAK",
+        "weather": true,
+        "agenda": false
+       }
+      ],
+      "categoryId": 2,
+      "atMinute": 450
+     }
+    }
+   ]
+  },
+  {
+   "id": "home",
+   "emoji": "🏠",
+   "title": {
+    "ko": "집·수면",
+    "en": "Home & sleep",
+    "zh": "居家·睡眠",
+    "ja": "家・睡眠"
+   },
+   "items": [
+    {
+     "id": "night-charge",
+     "emoji": "🌙",
+     "title": {
+      "ko": "밤에 충전하면 수면 모드",
+      "en": "Sleep mode when charging at night",
+      "zh": "夜间充电进入睡眠模式",
+      "ja": "夜に充電したら睡眠モード"
+     },
+     "desc": {
+      "ko": "밤 10시~새벽 2시에 충전하면 무음, 볼륨 20%로 낮춰요",
+      "en": "Between 22:00 and 02:00, charging makes the phone silent and volume 20%",
+      "zh": "22:00–02:00 充电时静音并将音量调到 20%",
+      "ja": "22時〜2時に充電するとサイレント・音量20%に"
+     },
+     "routine": {
+      "id": 0,
+      "trigger": "POWER_CONNECT",
+      "actions": [
+       {
+        "type": "SOUND_MODE",
+        "ringerMode": 0
+       },
+       {
+        "type": "MEDIA_VOLUME",
+        "volume": 20
+       }
+      ],
+      "categoryId": 4,
+      "timeLimit": true,
+      "start": 1320,
+      "end": 120
+     }
+    },
+    {
+     "id": "sleep-timer",
+     "emoji": "💤",
+     "title": {
+      "ko": "잠들기 전 슬립 타이머",
+      "en": "Sleep timer at bedtime",
+      "zh": "睡前定时关闭音乐",
+      "ja": "寝る前のスリープタイマー"
+     },
+     "desc": {
+      "ko": "밤 11시에 볼륨을 줄이고 30분 뒤 음악을 꺼요",
+      "en": "At 23:00 lowers the volume and stops music 30 minutes later",
+      "zh": "晚上 11 点调低音量，30 分钟后关闭音乐",
+      "ja": "23時に音量を下げ、30分後に音楽を止めます"
+     },
+     "routine": {
+      "id": 0,
+      "trigger": "TIME",
+      "actions": [
+       {
+        "type": "MEDIA_VOLUME",
+        "volume": 25
+       },
+       {
+        "type": "SLEEP_TIMER",
+        "seconds": 1800
+       }
+      ],
+      "categoryId": 4,
+      "atMinute": 1380
+     }
+    },
+    {
+     "id": "face-down",
+     "emoji": "🙃",
+     "title": {
+      "ko": "휴대폰을 엎어 두면 무음",
+      "en": "Silent when the phone is face down",
+      "zh": "手机屏幕朝下时静音",
+      "ja": "スマホを伏せたらサイレント"
+     },
+     "desc": {
+      "ko": "화면을 아래로 엎어 두면 무음, 다시 들면 원래대로",
+      "en": "Silent when placed face down, back to normal when picked up",
+      "zh": "屏幕朝下放置时静音，拿起后恢复",
+      "ja": "伏せるとサイレント、持ち上げると元に戻ります"
+     },
+     "routine": {
+      "id": 0,
+      "trigger": "FACE_DOWN",
+      "actions": [
+       {
+        "type": "SOUND_MODE",
+        "ringerMode": 0
+       }
+      ],
+      "categoryId": 3,
+      "restoreOnEnd": true
+     }
+    },
+    {
+     "id": "home-wifi",
+     "emoji": "🔔",
+     "title": {
+      "ko": "집 와이파이 연결되면 소리 켜기",
+      "en": "Sound on with home Wi-Fi",
+      "zh": "连上家里 Wi-Fi 后开启响铃",
+      "ja": "家の Wi-Fi に接続したらサウンドオン"
+     },
+     "desc": {
+      "ko": "집에 와서 와이파이가 연결되면 벨소리를 다시 켜요",
+      "en": "Turns the ringer back on when you get home",
+      "zh": "回家连上 Wi-Fi 后重新开启响铃",
+      "ja": "帰宅して Wi-Fi に接続すると着信音をオンに"
+     },
+     "routine": {
+      "id": 0,
+      "trigger": "WIFI_CONNECT",
+      "actions": [
+       {
+        "type": "SOUND_MODE",
+        "ringerMode": 2
+       }
+      ],
+      "categoryId": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": "life",
+   "emoji": "🌿",
+   "title": {
+    "ko": "생활·건강",
+    "en": "Everyday life",
+    "zh": "生活·健康",
+    "ja": "生活・健康"
+   },
+   "items": [
+    {
+     "id": "earphone-music",
+     "emoji": "🎧",
+     "title": {
+      "ko": "이어폰 꽂으면 음악",
+      "en": "Music when earphones are plugged in",
+      "zh": "插入耳机后播放音乐",
+      "ja": "イヤホンを挿したら音楽"
+     },
+     "desc": {
+      "ko": "유선 이어폰을 꽂으면 듣던 음악을 이어서 틀어요",
+      "en": "Resumes your music when wired earphones are plugged in",
+      "zh": "插入有线耳机后继续播放音乐",
+      "ja": "有線イヤホンを挿すと音楽の続きを再生"
+     },
+     "routine": {
+      "id": 0,
+      "trigger": "HEADSET_PLUG",
+      "actions": [
+       {
+        "type": "MUSIC",
+        "musicMode": "RESUME"
+       }
+      ]
+     }
+    },
+    {
+     "id": "run-music",
+     "emoji": "🏃",
+     "title": {
+      "ko": "달리기 시작하면 음악",
+      "en": "Music when you start running",
+      "zh": "开始跑步时播放音乐",
+      "ja": "走り始めたら音楽"
+     },
+     "desc": {
+      "ko": "달리기가 감지되면 음악을 틀고, 멈추면 끝내요",
+      "en": "Plays music when running is detected and stops when you stop",
+      "zh": "检测到跑步时播放音乐，停止时结束",
+      "ja": "ランニングを検知すると音楽を再生、止まると停止"
+     },
+     "routine": {
+      "id": 0,
+      "trigger": "ACTIVITY_START",
+      "actions": [
+       {
+        "type": "MUSIC",
+        "musicMode": "RESUME"
+       }
+      ],
+      "activity": "RUNNING",
+      "restoreOnEnd": true
+     }
+    },
+    {
+     "id": "battery-low",
+     "emoji": "🪫",
+     "title": {
+      "ko": "배터리 20% 이하 알림",
+      "en": "Low battery reminder at 20%",
+      "zh": "电量低于 20% 时提醒",
+      "ja": "バッテリー20%以下で通知"
+     },
+     "desc": {
+      "ko": "배터리가 20% 아래로 떨어지면 충전하라고 알려요",
+      "en": "Reminds you to charge when the battery drops below 20%",
+      "zh": "电量低于 20% 时提醒充电",
+      "ja": "バッテリーが20%を下回ると充電を促します"
+     },
+     "routine": {
+      "id": 0,
+      "trigger": "BATTERY_BELOW",
+      "actions": [
+       {
+        "type": "NOTIFY",
+        "text": {
+         "ko": "배터리가 20% 아래예요. 충전기를 연결해 주세요.",
+         "en": "Battery is below 20%. Plug in the charger.",
+         "zh": "电量低于 20%，请连接充电器。",
+         "ja": "バッテリーが20%を下回りました。充電してください。"
+        }
+       }
+      ],
+      "battery": 20
+     }
+    }
+   ]
+  }
+ ]
+}

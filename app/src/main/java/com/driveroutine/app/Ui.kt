@@ -49,6 +49,7 @@ abstract class BaseActivity : Activity() {
     /** The screens in the ☰ menu. */
     enum class Nav(val label: String, val emoji: String, val cls: Class<out Activity>) {
         HOME("루틴", "⚡", MainActivity::class.java),
+        GALLERY("추천 루틴", "💡", GalleryActivity::class.java),
         CALENDAR("캘린더", "📅", CalendarActivity::class.java),
         STATS("통계", "📊", StatsActivity::class.java),
         CATEGORIES("카테고리 편집", "🗂️", CategoryActivity::class.java),
@@ -367,6 +368,120 @@ abstract class BaseActivity : Activity() {
         LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(top); bottomMargin = dp(bottom) }
 
     protected fun weight1() = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+
+    // ---------------------------------------------------------------- picker
+
+    class PickItem(val key: String, val emoji: String, val label: String, val desc: String = "")
+    class PickGroup(val emoji: String, val label: String, val desc: String, val items: List<PickItem>)
+
+    /**
+     * A two-step chooser in a bottom sheet: first the groups as large cards,
+     * then the items of the group tapped. The group holding [selected] opens
+     * straight away when [openSelected] is set.
+     */
+    protected fun showPicker(title: String, groups: List<PickGroup>, selected: String?, openSelected: Boolean = false,
+                             onPick: (String) -> Unit) {
+        val dialog = android.app.Dialog(this)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        val head = TextView(this).apply { textSize = 19f; setTypeface(typeface, Typeface.BOLD) }
+        val back = TextView(this).apply {
+            text = "←"; textSize = 22f; gravity = Gravity.CENTER
+        }
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(4), dp(16), dp(24)) }
+        val scroll = ScrollView(this).apply { addView(body) }
+        lateinit var showGroups: () -> Unit
+
+        fun showItems(g: PickGroup) {
+            head.text = "${g.emoji}  ${g.label}"
+            back.visibility = View.VISIBLE
+            body.removeAllViews()
+            body.addView(hint(g.desc).apply { setPadding(dp(4), 0, 0, dp(10)) })
+            g.items.forEach { item ->
+                val on = item.key == selected
+                body.addView(LinearLayout(this).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(12), dp(12), dp(14), dp(12))
+                    background = rounded(if (on) tint(accent, if (night) 0x40 else 0x18) else chipColor, 16)
+                    addView(badge(item.emoji, accent, 40))
+                    addView(LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(label(item.label, 16f, bold = true))
+                        if (item.desc.isNotBlank()) addView(hint(item.desc).apply { setPadding(0, dp(2), 0, 0) })
+                    }, weight1())
+                    addView(TextView(context).apply {
+                        text = if (on) "✓" else "›"; textSize = 20f
+                        setTextColor(if (on) accent else subText)
+                        setPadding(dp(8), 0, 0, 0)
+                    })
+                    setOnClickListener { dialog.dismiss(); onPick(item.key) }
+                }, block(bottom = 8))
+            }
+            scroll.scrollTo(0, 0)
+        }
+
+        showGroups = {
+            head.text = title
+            back.visibility = View.GONE
+            body.removeAllViews()
+            groups.chunked(2).forEach { pair ->
+                body.addView(LinearLayout(this).apply {
+                    pair.forEachIndexed { i, g ->
+                        val has = g.items.any { it.key == selected }
+                        addView(LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(dp(14), dp(14), dp(12), dp(14))
+                            background = rounded(if (has) tint(accent, if (night) 0x40 else 0x18) else chipColor, 18)
+                            addView(TextView(context).apply { text = g.emoji; textSize = 26f })
+                            addView(label(g.label, 16f, bold = true).apply { setPadding(0, dp(8), 0, dp(2)) })
+                            addView(hint(g.desc).apply { maxLines = 3 })
+                            addView(TextView(context).apply {
+                                text = "${g.items.size}  ›"; textSize = 12f
+                                setTypeface(typeface, Typeface.BOLD)
+                                setTextColor(subText)
+                                setPadding(0, dp(6), 0, 0)
+                            })
+                            setOnClickListener { showItems(g) }
+                        }, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { if (i == 0) marginEnd = dp(10) })
+                    }
+                    if (pair.size == 1) addView(View(context), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(10) })
+                }, block(bottom = 10))
+            }
+            scroll.scrollTo(0, 0)
+        }
+        back.setOnClickListener { showGroups() }
+
+        val sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(cardColor)
+                val r = dp(24).toFloat()
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            }
+            addView(View(context).apply { background = rounded(subText, 3); alpha = 0.4f },
+                LinearLayout.LayoutParams(dp(40), dp(5)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(10) })
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(6), dp(8), dp(8))
+                addView(back, LinearLayout.LayoutParams(dp(44), dp(44)))
+                addView(head, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(8) })
+                addView(TextView(context).apply {
+                    text = "✕"; textSize = 18f; gravity = Gravity.CENTER; setTextColor(subText)
+                    setOnClickListener { dialog.dismiss() }
+                }, LinearLayout.LayoutParams(dp(44), dp(44)))
+            })
+            addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        }
+        dialog.setContentView(sheet)
+        dialog.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            setLayout(MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.82).toInt())
+            setGravity(Gravity.BOTTOM)
+            L.watch(decorView)
+        }
+        val open = if (openSelected) groups.firstOrNull { g -> g.items.any { it.key == selected } } else null
+        if (open != null) showItems(open) else showGroups()
+        dialog.show()
+    }
 
     protected fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     protected fun toast(t: String) = Toast.makeText(this, L.t(t), Toast.LENGTH_SHORT).show()

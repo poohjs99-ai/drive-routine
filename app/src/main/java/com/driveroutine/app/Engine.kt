@@ -24,6 +24,7 @@ object Engine {
 
     /** Call on a background thread. [fromForeground] is true when the user just tapped something. */
     fun fire(ctx: Context, event: Event, fromForeground: Boolean = false) {
+        try { EventLog.record(ctx, event) } catch (e: Exception) { }
         Store.routines(ctx).filter { it.enabled }.forEach { r ->
             when {
                 matches(r, event, r.trigger) -> start(ctx, r, event, fromForeground)

@@ -141,6 +141,71 @@ class ScreenshotTest {
         L.set(ctx, L.KO)
     }
 
+    private fun shootDialog(name: String) {
+        val d = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        val v = d.window!!.decorView
+        L.walk(v)
+        val res = RuntimeEnvironment.getApplication().resources.displayMetrics
+        val w = res.widthPixels; val h = res.heightPixels
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(0xFF777777.toInt())
+        v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.AT_MOST))
+        v.layout(0, 0, w, v.measuredHeight)
+        c.translate(0f, (h - v.measuredHeight).toFloat())
+        v.draw(c)
+        File("build/screens").mkdirs()
+        File("build/screens/$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        d.dismiss()
+    }
+
+    /** Recommended routines, suggestions and the grouped pickers. */
+    @Test fun gallery() {
+        seed()
+        val ctx = RuntimeEnvironment.getApplication()
+        val raw = ctx.resources.openRawResource(R.raw.templates).bufferedReader().use { it.readText() }
+        assertTrue("templates/routines.json and res/raw/templates.json must match",
+            File("../templates/routines.json").readText().trim() == raw.trim())
+        for (l in listOf(L.KO, L.EN, L.ZH, L.JA)) {
+            L.set(ctx, l)
+            val groups = Templates.load(ctx)
+            val all = org.json.JSONObject(raw).getJSONArray("groups")
+            val count = (0 until all.length()).sumOf { all.getJSONObject(it).getJSONArray("items").length() }
+            assertTrue("every template parses in $l", groups.sumOf { it.items.size } == count)
+            groups.flatMap { it.items }.forEach { t ->
+                val r = Templates.routine(ctx, t.routine, t.title)
+                assertTrue(r.id == -1 && r.name.isNotBlank() && r.actions.isNotEmpty())
+            }
+        }
+        L.set(ctx, L.KO)
+        // A car seen on several days gives a suggestion on the home screen.
+        val now = System.currentTimeMillis()
+        val sp = ctx.getSharedPreferences("events", 0)
+        val arr = org.json.JSONArray()
+        for (d in 0..4) arr.put(org.json.JSONObject().put("t", now - d * 86_400_000L).put("k", "wifi").put("a", "OFFICE-5G").put("n", "OFFICE-5G"))
+        for (d in 0..3) arr.put(org.json.JSONObject().put("t", now - d * 86_400_000L).put("k", "headset").put("a", "").put("n", ""))
+        sp.edit().putString("list", arr.toString()).commit()
+        assertTrue(Suggest.compute(ctx).isNotEmpty())
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        Thread.sleep(500)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        shoot(main, "14-main-suggest")
+        val g = Robolectric.buildActivity(GalleryActivity::class.java).setup().get()
+        Thread.sleep(500)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        shoot(g, "15-gallery")
+        val e = Robolectric.buildActivity(EditActivity::class.java).setup().get()
+        e.pickTrigger(); shootDialog("16-picker-groups")
+        val id = Store.routines(ctx)[0].id
+        val e2 = Robolectric.buildActivity(EditActivity::class.java, Intent(ctx, EditActivity::class.java).putExtra("id", id)).setup().get()
+        e2.pickTrigger(); shootDialog("17-picker-items")
+        L.set(ctx, L.EN)
+        shoot(Robolectric.buildActivity(GalleryActivity::class.java).setup().get(), "en-15-gallery")
+        Robolectric.buildActivity(EditActivity::class.java).setup().get().pickTrigger(); shootDialog("en-16-picker-groups")
+        L.set(ctx, L.KO)
+    }
+
     @Test fun main() {
         seed()
         shoot(Robolectric.buildActivity(MainActivity::class.java).setup().get(), "1-main")

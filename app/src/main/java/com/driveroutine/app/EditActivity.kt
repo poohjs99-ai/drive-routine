@@ -25,7 +25,9 @@ class EditActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val id = intent.getIntExtra("id", -1)
+        val template = intent.getStringExtra("template")
         r = Store.routine(this, id)?.copy()
+            ?: template?.let { Templates.routine(this, org.json.JSONObject(it), intent.getStringExtra("title") ?: "") }
             ?: Routine(id = -1, categoryId = intent.getIntExtra("categoryId", Category.NONE))
         render()
     }
@@ -178,33 +180,16 @@ class EditActivity : BaseActivity() {
         }
     }
 
-    /** Trigger list grouped under headings, in one scrolling dialog. */
-    private fun pickTrigger() {
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(8)) }
-        val dialog = Dlg(this).setTitle("트리거 선택")
-            .setView(android.widget.ScrollView(this).apply { addView(list) })
-            .setNegativeButton("닫기", null).create()
-        TriggerGroup.values().forEach { g ->
-            list.addView(label(g.label, 13f, bold = true).apply {
-                setTextColor(subText); setPadding(dp(12), dp(14), 0, dp(4))
-            })
-            TriggerType.values().filter { it.group == g }.forEach { t ->
-                list.addView(TextView(this).apply {
-                    text = "${t.emoji}   ${t.label}"
-                    textSize = 16f
-                    setPadding(dp(12), dp(12), dp(12), dp(12))
-                    if (t == r.trigger) {
-                        setTypeface(typeface, android.graphics.Typeface.BOLD)
-                        background = rounded(tint(accent, 0x14), 12)
-                    }
-                    setOnClickListener {
-                        r.trigger = t; dialog.dismiss(); render()
-                        if (t.isPlace && !r.hasLocation) useCurrentLocation()
-                    }
-                })
-            }
+    /** Trigger groups as cards; tap one to see its triggers. */
+    internal fun pickTrigger() {
+        val groups = TriggerGroup.values().map { g ->
+            PickGroup(g.emoji, g.label, g.desc, TriggerType.values().filter { it.group == g }.map { PickItem(it.name, it.emoji, it.label) })
         }
-        dialog.show()
+        showPicker("언제 실행할까요?", groups, r.trigger.name, openSelected = !isNew) { key ->
+            val t = TriggerType.valueOf(key)
+            r.trigger = t; render()
+            if (t.isPlace && !r.hasLocation) useCurrentLocation()
+        }
     }
 
     private fun <T> chipRow(options: List<T>, current: T, labelOf: (T) -> String, onPick: (T) -> Unit) =
@@ -558,6 +543,20 @@ class EditActivity : BaseActivity() {
                 }
             })
             addView(switchRow("하루에 한 번만 실행", r.oncePerDay) { r.oncePerDay = it })
+            val extra = listOf(r.skipHolidays, r.needHeadset, r.needCharging, r.atPlace, r.confirm, r.restsToday).count { it }
+            if (extra > 0) moreConditions = true
+            addView(TextView(context).apply {
+                text = (if (moreConditions) "▾  " else "▸  ") + "조건 더 보기" + if (extra > 0) " · ${extra}개 켜짐" else ""
+                textSize = 15f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(accent)
+                setPadding(0, dp(14), 0, dp(6))
+                setOnClickListener { moreConditions = !moreConditions; render() }
+            })
+            if (!moreConditions) {
+                addView(hint("공휴일 쉬기 · 이어폰 · 충전 중 · 장소 · 실행 전 확인 · 오늘만 쉬기"))
+                return@card
+            }
             addView(switchRow("공휴일에는 쉬기", r.skipHolidays) { r.skipHolidays = it })
             addView(switchRow("이어폰이 연결돼 있을 때만", r.needHeadset) { r.needHeadset = it })
             addView(switchRow("충전 중일 때만", r.needCharging) { r.needCharging = it })
@@ -578,6 +577,8 @@ class EditActivity : BaseActivity() {
             addView(switchRow("오늘만 쉬기", r.restsToday) { r.skipDate = if (it) java.time.LocalDate.now().toString() else "" })
         }
     }
+
+    private var moreConditions = false
 
     /** Reads the current position once (for "장소에 있을 때만"), asking for permission first if needed. */
     private fun locateOnce(done: (Double, Double, String) -> Unit) {
@@ -629,31 +630,28 @@ class EditActivity : BaseActivity() {
         if (r.actions.isEmpty()) addView(hint("동작을 하나 이상 추가해 주세요. 위에서부터 순서대로 실행돼요."))
         r.actions.forEachIndexed { i, a -> actionBox(this, i, a) }
         addView(button("+ 동작 추가") {
-            val types = ActionType.values()
-            Dlg(this@EditActivity)
-                .setTitle("동작 선택")
-                .setItems(types.map { "${it.emoji}  ${it.label}" }.toTypedArray()) { _, i ->
-                    val a = Action(types[i])
-                    r.actions += a
-                    render()
-                    when (a.type) {
-                        ActionType.NAVIGATE -> {
-                            a.lockMode = "UNLOCK"
-                            Navi.installed(this@EditActivity).firstOrNull()?.let { a.pkg = it.pkg }
-                        }
-                        ActionType.WAIT -> a.seconds = 30
-                        ActionType.SLEEP_TIMER -> a.seconds = 1800
-                        else -> {}
+            val groups = ActionGroup.values().map { g ->
+                PickGroup(g.emoji, g.label, g.desc, ActionType.values().filter { it.group == g }.map { PickItem(it.name, it.emoji, it.label, it.desc) })
+            }
+            showPicker("무엇을 할까요?", groups, null) { key ->
+                val a = Action(ActionType.valueOf(key))
+                r.actions += a
+                when (a.type) {
+                    ActionType.NAVIGATE -> {
+                        a.lockMode = "UNLOCK"
+                        Navi.installed(this@EditActivity).firstOrNull()?.let { a.pkg = it.pkg }
                     }
-                    render()
-                    if (a.type == ActionType.LAUNCH_APP) pickApp(a)
-                    if (a.type == ActionType.MUSIC) {
+                    ActionType.WAIT -> a.seconds = 30
+                    ActionType.SLEEP_TIMER -> a.seconds = 1800
+                    ActionType.MUSIC -> {
                         val app = Music.defaultApp(this@EditActivity)
                         a.pkg = app.pkg; a.appLabel = app.label; a.musicMode = Music.Mode.RESUME.name
-                        render()
                     }
+                    else -> {}
                 }
-                .show()
+                render()
+                if (a.type == ActionType.LAUNCH_APP) pickApp(a)
+            }
         }, block(top = 4))
     }
 

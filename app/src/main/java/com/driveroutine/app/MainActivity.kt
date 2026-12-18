@@ -38,6 +38,39 @@ class MainActivity : BaseActivity() {
         super.onResume()
         render()
         checkUpdate()
+        thread {
+            val found = try { Suggest.compute(applicationContext).firstOrNull() } catch (e: Exception) { null }
+            main.post { if (found?.id != idea?.id) { idea = found; render() } }
+        }
+    }
+
+    /** One routine suggested from the user's habits, worked out in the background. */
+    private var idea: Suggest.Idea? = null
+
+    private fun suggestionCard() {
+        val i = idea ?: return
+        card {
+            addView(hint("💡 이런 루틴은 어때요?").apply { setPadding(0, 0, 0, dp(8)) })
+            addView(row(
+                badge(i.emoji, Charts.GOOD, 40),
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(label(i.title, 15f, bold = true))
+                    addView(hint(i.desc))
+                    layoutParams = weight1()
+                },
+            ))
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.END
+                setPadding(0, dp(10), 0, 0)
+                addView(button("괜찮아요") { Suggest.dismiss(this@MainActivity, i.id); idea = null; render() })
+                addView(button("만들기", filled = true) {
+                    Suggest.dismiss(this@MainActivity, i.id); idea = null
+                    startActivity(Intent(this@MainActivity, EditActivity::class.java)
+                        .putExtra("template", i.routine.toJson().toString()).putExtra("title", i.title))
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
+            })
+        }
     }
 
     /** Category shown, or null for all of them. */
@@ -53,6 +86,7 @@ class MainActivity : BaseActivity() {
         header(routines)
         permissionsCard(routines)
         parkingCard()
+        suggestionCard()
         updateCard()
         filterChips(routines, categories)
 
@@ -72,7 +106,10 @@ class MainActivity : BaseActivity() {
             shown.forEach { routineCard(it, c) }
         }
 
-        root.addView(button("+  새 루틴 만들기", filled = true) { open(-1) }, block(top = 8, bottom = 20))
+        root.addView(button("+  새 루틴 만들기", filled = true) { open(-1) }, block(top = 8))
+        if (shown.isNotEmpty()) root.addView(button("💡  추천 루틴 둘러보기") {
+            startActivity(Intent(this, GalleryActivity::class.java))
+        }, block(top = 8, bottom = 20))
     }
 
     /** Routines whose category was deleted count as "미분류". */
@@ -139,6 +176,9 @@ class MainActivity : BaseActivity() {
             gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(4))
         })
         addView(hint("예: 차에 타면 유튜브, 회사 와이파이에 연결되면 진동, 밤 11시에 볼륨 줄이기").apply { gravity = Gravity.CENTER })
+        addView(button("💡 추천 루틴에서 고르기", filled = true) {
+            startActivity(Intent(this@MainActivity, GalleryActivity::class.java))
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
     }
 
     private fun routineCard(r: Routine, c: Category) {

@@ -292,7 +292,8 @@ NFC 태그|NFC tag|NFC 标签|NFC タグ
 (와이파이 선택 안 함)|(no Wi-Fi chosen)|（未选择 Wi-Fi）|（Wi-Fi 未選択）
 (장소)|(place)|（地点）|（場所）
  도착| · arrive| 到达| に到着
- 떠남| · leave| 离开| を出発
+"""
+    private const val TEXT2 = """ 떠남| · leave| 离开| を出発
  시작| starts| 开始| 開始
  끝남| ends| 结束| 終了
 모든 일정|All events|所有日程|すべての予定
@@ -538,9 +539,55 @@ NFC를 켜 주세요|Please turn on NFC|请开启 NFC|NFC をオンにしてく�
 금|F|五|金
 토|S|六|土
 일|S|日|日
+언제 실행할까요?|When should it run?|什么时候运行？|いつ実行しますか？
+무엇을 할까요?|What should it do?|要做什么？|何をしますか？
+블루투스·와이파이·이어폰이 연결되거나 끊길 때|When Bluetooth, Wi-Fi or earphones connect or disconnect|蓝牙、Wi-Fi、耳机连接或断开时|Bluetooth・Wi-Fi・イヤホンの接続や切断時
+장소 도착·출발, 운전·걷기, 흔들기·뒤집기|Arriving or leaving, driving or walking, shaking or flipping|到达或离开、驾驶或步行、摇晃或翻转|場所の到着・出発、運転・歩行、振る・伏せる
+정한 시각, 반복, 일출·일몰, 캘린더 일정|Set times, repeats, sunrise and sunset, calendar events|定时、重复、日出日落、日历日程|指定時刻、繰り返し、日の出・日の入り、カレンダー予定
+충전, 배터리, 화면, 잠금, 비행기·방해 금지|Charging, battery, screen, lock, airplane and Do Not Disturb|充电、电池、屏幕、锁屏、飞行模式和勿扰|充電、バッテリー、画面、ロック、機内・おやすみモード
+앱을 열 때, 알림·전화가 올 때|When you open an app or get a notification or call|打开应用或收到通知、来电时|アプリを開いた時、通知・電話が来た時
+홈 화면 버튼, NFC 태그|Home screen button, NFC tag|主屏幕按钮、NFC 标签|ホーム画面ボタン、NFC タグ
+미디어|Media|媒体|メディア
+차·이동|Car & travel|汽车与出行|車・移動
+알림·음성|Notify & speak|通知与语音|通知・音声
+앱·링크|Apps & links|应用与链接|アプリ・リンク
+흐름|Flow|流程|フロー
+유튜브·음악 재생, 일시정지, 슬립 타이머|Play YouTube or music, pause, sleep timer|播放 YouTube 或音乐、暂停、睡眠定时|YouTube・音楽の再生、一時停止、スリープタイマー
+소리 모드, 미디어 볼륨|Sound mode, media volume|声音模式、媒体音量|サウンドモード、メディア音量
+길안내, 주차 위치 저장|Navigation, save parking spot|导航、保存停车位置|ナビ、駐車位置の保存
+알림 띄우기, 날씨·일정 읽어주기|Show a notification, read weather and schedule aloud|显示通知、朗读天气和日程|通知を表示、天気・予定の読み上げ
+앱 실행, 링크 열기|Open apps, open links|打开应用、打开链接|アプリ起動、リンクを開く
+잠깐 기다렸다가 이어서 실행|Wait a moment, then continue|稍等后继续执行|少し待ってから続けて実行
+고른 채널에 오늘 올라온 영상을 틀어요|Plays today's video from the channels you pick|播放所选频道今天发布的视频|選んだチャンネルの今日の動画を再生
+원하는 앱을 열어요|Opens the app you choose|打开你选择的应用|選んだアプリを開く
+웹페이지·재생목록·지도 링크를 열어요|Opens a web page, playlist or map link|打开网页、播放列表或地图链接|ウェブページ・プレイリスト・地図リンクを開く
+소리·진동·무음으로 바꿔요|Switches to sound, vibrate or silent|切换为响铃、振动或静音|サウンド・バイブ・サイレントに切り替え
+음악·영상 볼륨을 맞춰요|Sets the music and video volume|设置音乐和视频音量|音楽・動画の音量を設定
+원하는 문구로 알림을 띄워요|Shows a notification with your text|用你的文字显示通知|好きな文言で通知を表示
+최근 곡·플레이리스트·검색어로 음악을 틀어요|Plays recent songs, a playlist or a search|播放最近歌曲、播放列表或搜索结果|最近の曲・プレイリスト・検索で音楽を再生
+재생 중인 음악·영상을 멈춰요|Pauses the music or video playing|暂停正在播放的音乐或视频|再生中の音楽・動画を一時停止
+카카오맵·네이버·티맵으로 목적지를 안내해요|Starts directions in Kakao Map, Naver or TMAP|用 Kakao 地图、Naver 或 TMAP 导航|カカオマップ・NAVER・TMAP で案内
+지금 위치를 주차 위치로 저장해요|Saves where you are as your parking spot|把当前位置保存为停车位置|現在地を駐車位置として保存
+인사말·날씨·일정을 소리로 읽어줘요|Reads a greeting, the weather and your schedule aloud|朗读问候、天气和日程|あいさつ・天気・予定を読み上げ
+기다렸다가 다음 동작을 실행해요|Waits, then runs the next action|等待后执行下一个动作|待ってから次の動作を実行
+정한 시간 뒤 음악을 꺼요|Stops music after the time you set|在设定时间后停止音乐|指定時間後に音楽を停止
+지금 위치를 주차 위치로 저장하고 알림으로 알려 줘요. 첫 화면에서도 볼 수 있어요.|Saves where you are as your parking spot and lets you know. You can also see it on the home screen.|把当前位置保存为停车位置并通知你，首页也能查看。|現在地を駐車位置として保存し通知します。ホーム画面でも確認できます。
+'블루투스 기기 연결 해제'(차) 트리거와 함께 쓰면 좋아요.|Works well with the “Bluetooth device disconnected” (car) trigger.|搭配“蓝牙设备断开”（车）触发器使用效果最好。|「Bluetooth デバイス切断」（車）トリガーと一緒に使うと便利です。
+조건 더 보기|More conditions|更多条件|条件をもっと見る
+공휴일 쉬기 · 이어폰 · 충전 중 · 장소 · 실행 전 확인 · 오늘만 쉬기|Holidays · earphones · charging · place · ask first · rest today|节假日 · 耳机 · 充电中 · 地点 · 运行前确认 · 今天休息|祝日 · イヤホン · 充電中 · 場所 · 実行前に確認 · 今日は休む
+정한 장소|the chosen place|指定地点|指定の場所
+추천 루틴|Ideas|推荐例程|おすすめ
+눌러서 불러온 뒤, 빈 곳만 채워 저장하면 돼요.|Tap one to load it, fill in the blanks and save.|点按载入，补全空白后保存即可。|タップして読み込み、空欄を埋めて保存するだけです。
+✨  나에게 맞춘 제안|✨  Suggested for you|✨  为你推荐|✨  あなたへの提案
+추가 ›|Add ›|添加 ›|追加 ›
+💡 이런 루틴은 어때요?|💡 How about this routine?|💡 试试这个例程？|💡 こんなルーティンはどうですか？
+괜찮아요|No thanks|不用了|結構です
+만들기|Create|创建|作成
+💡  추천 루틴 둘러보기|💡  Browse ideas|💡  浏览推荐例程|💡  おすすめを見る
+💡 추천 루틴에서 고르기|💡 Pick from ideas|💡 从推荐中选择|💡 おすすめから選ぶ
 """
 
-    private val rows = TEXT.lines().filter { '|' in it }.map { line -> line.split('|').map { it.replace("\\n", "\n") } }
+    private val rows = (TEXT + "\n" + TEXT2).lines().filter { '|' in it }.map { line -> line.split('|').map { it.replace("\\n", "\n") } }
 
     /** Whole phrases for each language other than Korean. */
     val all: Map<String, Map<String, String>> = listOf(L.EN, L.ZH, L.JA).withIndex().associate { (i, lang) ->
@@ -567,6 +614,8 @@ NFC를 켜 주세요|Please turn on NFC|请开启 NFC|NFC をオンにしてく�
     val patterns: List<Pair<Regex, (MatchResult) -> String>> = listOf(
         Regex("(\\d+)(분|시간) 전에 저장") to { m -> val (n, u) = m.destructured
             if (u == "분") p("saved $n min ago", "$n 分钟前保存", "${n}分前に保存") else p("saved $n h ago", "$n 小时前保存", "${n}時間前に保存") },
+        Regex("^([▸▾])  조건 더 보기(?: · (\\d+)개 켜짐)?$") to { m -> val (a, n) = m.destructured
+            "$a  ${w("조건 더 보기")}" + if (n.isEmpty()) "" else " · " + p("$n on", "已开启 $n 个", "$n 件オン") },
         Regex("(\\d+)초") to { m -> val n = m.groupValues[1]; p("$n sec", "$n 秒", "${n}秒") },
         Regex("'([^']+)'에 있지 않음") to { m -> val x = m.groupValues[1]; p("not at '$x'", "不在'$x'", "「$x」にいません") },
         Regex("켜진 루틴 (\\d+)개 · 전체 (\\d+)개") to { m -> val (a, b) = m.destructured
