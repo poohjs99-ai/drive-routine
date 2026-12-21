@@ -51,7 +51,15 @@ object Engine {
     /** Runs a routine whose conditions passed (also from the "실행" button of [Confirm]). */
     fun go(ctx: Context, r: Routine, fromForeground: Boolean, event: Event? = null) {
         // A car or headset needs a moment to take over audio.
-        if (event is Event.Bluetooth && event.connected && r.actions.any { it.type.opensScreen }) Thread.sleep(3000)
+        if (event is Event.Bluetooth && event.connected) {
+            if (r.actions.any { it.type.opensScreen }) Thread.sleep(3000)
+            // Wait for the car or headset to take over media sound, so a volume
+            // action sets its volume and not the phone speaker's.
+            if (r.actions.any { it.type == ActionType.MEDIA_VOLUME }) {
+                var waited = 0
+                while (waited < 6000 && Actions.audioRoute(ctx) != "bt") { Thread.sleep(500); waited += 500 }
+            }
+        }
         if (r.restoreOnEnd && r.trigger.opposite != null && r.restorable) {
             History.saveSnapshot(ctx, r.id, Actions.snapshot(ctx, r))
         }

@@ -573,6 +573,8 @@ NFC를 켜 주세요|Please turn on NFC|请开启 NFC|NFC をオンにしてく�
 정한 시간 뒤 음악을 꺼요|Stops music after the time you set|在设定时间后停止音乐|指定時間後に音楽を停止
 지금 위치를 주차 위치로 저장하고 알림으로 알려 줘요. 첫 화면에서도 볼 수 있어요.|Saves where you are as your parking spot and lets you know. You can also see it on the home screen.|把当前位置保存为停车位置并通知你，首页也能查看。|現在地を駐車位置として保存し通知します。ホーム画面でも確認できます。
 '블루투스 기기 연결 해제'(차) 트리거와 함께 쓰면 좋아요.|Works well with the “Bluetooth device disconnected” (car) trigger.|搭配“蓝牙设备断开”（车）触发器使用效果最好。|「Bluetooth デバイス切断」（車）トリガーと一緒に使うと便利です。
+미디어 볼륨은 출력 기기가 바뀌어 그대로 둠|media volume left as is (audio output changed)|音频输出已变化，媒体音量保持不变|出力先が変わったためメディア音量はそのまま
+되돌릴 것 없음|nothing to restore|无需恢复|戻すものなし
 조건 더 보기|More conditions|更多条件|条件をもっと見る
 공휴일 쉬기 · 이어폰 · 충전 중 · 장소 · 실행 전 확인 · 오늘만 쉬기|Holidays · earphones · charging · place · ask first · rest today|节假日 · 耳机 · 充电中 · 地点 · 运行前确认 · 今天休息|祝日 · イヤホン · 充電中 · 場所 · 実行前に確認 · 今日は休む
 정한 장소|the chosen place|指定地点|指定の場所

@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.media.AudioDeviceInfo
+import android.os.Build
 import android.media.AudioManager
 import android.net.Uri
 import android.provider.Settings
@@ -122,13 +124,34 @@ object Actions {
 
     // ------------------------------------------------------------- restore
 
-    /** The sound settings a routine may change, saved so they can be put back. */
+    /**
+     * Where media sound goes now. Android keeps a separate media volume for
+     * each output (phone speaker, earphones, car), so a saved volume is only
+     * put back on the output it was read from.
+     */
+    fun audioRoute(ctx: Context): String {
+        val types = ctx.getSystemService(AudioManager::class.java)
+            .getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type }.toSet()
+        val bt = mutableSetOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+        if (Build.VERSION.SDK_INT >= 31) bt += setOf(AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER)
+        return when {
+            types.any { it in bt } -> "bt"
+            types.any { it == AudioDeviceInfo.TYPE_WIRED_HEADSET || it == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                it == AudioDeviceInfo.TYPE_USB_HEADSET } -> "wired"
+            else -> "speaker"
+        }
+    }
+
+    /** The sound settings this routine changes, saved so they can be put back. */
     fun snapshot(ctx: Context, r: Routine): org.json.JSONObject {
         val audio = ctx.getSystemService(AudioManager::class.java)
-        return org.json.JSONObject()
-            .put("ringer", audio.ringerMode)
-            .put("volume", audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+        val o = org.json.JSONObject()
             .put("pauseMusic", r.actions.any { it.type == ActionType.MUSIC || it.type == ActionType.YOUTUBE_TODAY })
+        if (r.actions.any { it.type == ActionType.SOUND_MODE }) o.put("ringer", audio.ringerMode)
+        if (r.actions.any { it.type == ActionType.MEDIA_VOLUME }) {
+            o.put("volume", audio.getStreamVolume(AudioManager.STREAM_MUSIC)).put("route", audioRoute(ctx))
+        }
+        return o
     }
 
     fun restore(ctx: Context, snap: org.json.JSONObject): String {
@@ -138,7 +161,13 @@ object Actions {
             Music.pause(ctx)
             parts += "음악 멈춤"
         }
-        if (snap.has("volume")) {
+        var note = ""
+        val sameRoute = snap.optString("route") == audioRoute(ctx)
+        if (snap.has("volume") && !sameRoute) {
+            // e.g. read in the car, but the car is gone now: that volume was the
+            // car's, and putting it on the phone speaker would blast it.
+            note = "미디어 볼륨은 출력 기기가 바뀌어 그대로 둠"
+        } else if (snap.has("volume")) {
             audio.setStreamVolume(AudioManager.STREAM_MUSIC, snap.getInt("volume"), 0)
             val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
             parts += "미디어 볼륨 ${Math.round(snap.getInt("volume") * 100f / max)}%"
@@ -151,7 +180,8 @@ object Actions {
                 parts += "소리 모드는 권한이 없어 못 되돌림"
             }
         }
-        return parts.joinToString(", ") + "(으)로 되돌림"
+        val done = if (parts.isEmpty()) "" else parts.joinToString(", ") + "(으)로 되돌림"
+        return listOf(done, note).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { "되돌릴 것 없음" }
     }
 
     // ------------------------------------------------------------- youtube
