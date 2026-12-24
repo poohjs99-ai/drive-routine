@@ -52,3 +52,13 @@ Play 스토어 내부 테스트로 올리는 방법은 [docs/PLAY_STORE.md](docs
 ```
 
 `keystore/driveroutine.jks`가 있어야 해요. Android SDK 경로는 `local.properties`의 `sdk.dir`로 지정해요.
+
+## 발자국 감옥 (게임)
+
+`footprint` 모듈은 루틴 앱과 별개인 게임 앱이에요. 게임은 `footprint/src/main/assets`에 있고, 인터넷 없이 동작해요.
+
+```bash
+./gradlew :footprint:assembleDebug
+```
+
+시험용 APK는 `footprint/build/outputs/apk/debug`에 생기고, 앱 ID 끝에 `.test`가 붙어요. `debug.keystore`는 시험용 공용 키라서 스토어 출시에는 쓰지 않아요.

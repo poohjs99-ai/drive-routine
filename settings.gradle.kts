@@ -7,3 +7,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "DriveRoutine"
 include(":app")
+include(":footprint")

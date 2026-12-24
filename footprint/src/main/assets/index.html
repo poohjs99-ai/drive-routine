@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>발자국 감옥</title>
+<link rel="stylesheet" href="font.css">
+<style>
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:#2a3bd0;color:#fff;font:16px/1.5 sans-serif;word-break:keep-all;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+h1,h2,h3,#start,#map b{font-family:"Black Han Sans",sans-serif;font-weight:400;line-height:1.05;margin:0}
+button{font:600 16px/1.2 sans-serif;min-height:48px;border:0;border-radius:12px;padding:0 14px;color:#fff;background:#1f2ca3}
+button:active{transform:translateY(2px)}
+#home{height:100%;max-width:560px;margin:auto;padding:0 16px;display:flex;flex-direction:column;gap:12px}
+#home svg{width:100%;height:30vh;min-height:120px;flex:none}
+h1{font-size:clamp(40px,13vw,64px);text-align:center}
+#home p{margin:0;text-align:center}
+#start{font-size:26px;min-height:64px;background:#fff04d;color:#1c1033;border-radius:18px;box-shadow:0 5px 0 #c9b900}
+.row{display:flex;gap:8px;align-items:center}
+.row span{flex:1;font-weight:600}
+#map{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;align-content:start;padding:2px 0 16px}
+#map button{min-height:58px;padding:0;background:#ffb3d1;color:#1c1033}
+#map b{display:block;font-size:22px}
+#map i{font:12px/1 sans-serif;font-style:normal;display:block;margin-top:3px}
+#map i:empty{display:none}
+#map .now{background:#fff;box-shadow:inset 0 0 0 4px #fff04d}
+#map :disabled{background:#3a4ce6;color:#a9b3ff}
+#play{height:100%;display:flex;flex-direction:column;align-items:center;padding:8px 10px}
+.top{width:100%;max-width:560px;display:flex;align-items:center}
+.top button{min-width:72px}
+.top h2{flex:1;text-align:center;font-size:24px}
+.top h2 span{display:block}
+#best{font:15px/1.2 sans-serif;color:#fff04d}
+#hint{min-height:48px;margin:6px 0;display:grid;place-items:center;text-align:center;font-size:15px;max-width:36em}
+.wrap{position:relative;margin:auto;width:min(100%,calc((100vh - 126px)*360/520))}
+canvas{display:block;width:100%;aspect-ratio:360/520;border-radius:18px;touch-action:none}
+#over{position:absolute;left:8%;right:8%;top:50%;transform:translateY(-50%);background:#fff;color:#1c1033;border-radius:20px;padding:22px 18px;text-align:center;box-shadow:0 10px 0 rgba(0,0,0,.25)}
+h3{font-size:34px}
+#msg{margin:8px 0 16px;white-space:pre-line}
+#msg::first-line{line-height:1.7}
+#over button{width:100%;min-height:54px;font-size:18px;background:#1c1033}
+#over #extra{background:#fff04d;color:#1c1033;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="home">
+  <svg viewBox="0 0 300 150" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><g fill="#ffb3d1"><rect x="20" y="108" width="38" height="38" rx="7"/><rect x="62" y="108" width="38" height="38" rx="7"/><rect x="104" y="108" width="38" height="38" rx="7"/><rect x="104" y="66" width="38" height="38" rx="7"/><rect x="104" y="24" width="38" height="38" rx="7"/></g><g fill="#e07fa8"><path d="M24 137h30v4H24zM66 137h30v4H66zM108 137h30v4h-30zM108 95h30v4h-30zM108 53h30v4h-30z"/></g><rect x="148" y="18" width="50" height="50" rx="17" fill="#fff"/><circle cx="164" cy="41" r="5.5" fill="#1c1033"/><circle cx="182" cy="41" r="5.5" fill="#1c1033"/><g fill="none" stroke="#fff04d" stroke-width="8" stroke-linecap="round"><circle cx="242" cy="84" r="13"/><path d="M242 98v42m0-12h14"/></g></svg>
+  <h1>발자국 감옥</h1>
+  <p>지나온 길이 벽이 돼요</p>
+  <button id="start"></button>
+  <div class="row"><span id="total"></span><button id="snd"></button><button id="vib"></button></div>
+  <div id="map"></div>
+</div>
+<div id="play" hidden>
+  <div class="top"><button id="back">목록</button><h2><span id="stage"></span><span id="best"></span></h2><button id="redo">다시</button></div>
+  <div id="hint" aria-live="polite"></div>
+  <div class="wrap"><canvas id="cv"></canvas><div id="over" hidden><h3 id="title"></h3><p id="msg"></p><button id="go"></button><button id="extra" hidden></button></div></div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>

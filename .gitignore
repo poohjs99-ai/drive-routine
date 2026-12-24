@@ -1,6 +1,7 @@
 .gradle/
 build/
 app/build/
+footprint/build/
 local.properties
 keystore/
 *.apk
